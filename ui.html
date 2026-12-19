@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>余额差分仪</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{
+  --bg:#f6f6f3; --card:#ffffff; --ink:#15171a; --muted:#6f7680; --faint:#9aa1ab;
+  --line:#e7e7e2; --line-strong:#d5d5cf; --green:#0f8a5f; --amber:#b45309; --red:#b42318;
+  --mono: ui-monospace,"Cascadia Mono","SFMono-Regular",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;
+  font-size:14px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+[hidden]{display:none !important}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#d5d5cf;border-radius:999px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+
+#app{height:100vh;display:flex;flex-direction:column;min-height:0}
+.wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 32px}
+
+/* ---------- header ---------- */
+header.top{flex:none;padding:16px 0 8px}
+.top-wrap{display:flex;align-items:center;gap:18px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0;flex:none}
+.mark{width:30px;height:30px;border-radius:9px;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;letter-spacing:0}
+.brand-name{font-size:14px;font-weight:650;letter-spacing:.01em;line-height:1.3;white-space:nowrap}
+.brand-sub{font-size:11px;color:var(--faint);line-height:1.4;margin-top:1px;white-space:nowrap}
+.nav{display:flex;align-items:center;gap:2px;background:#ecece7;border-radius:11px;padding:3px;margin-left:4px}
+.nav button{border:none;background:transparent;border-radius:8px;padding:7px 13px;font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:background .15s,color .15s}
+.nav button:hover{color:var(--ink)}
+.nav button.active{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.07)}
+.nav-dot{width:6px;height:6px;border-radius:50%;background:#d97706;display:inline-block;animation:pulse 1.3s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.top-right{display:flex;align-items:center;gap:14px;margin-left:auto;flex:none}
+.link-btn{background:none;border:none;padding:2px 0;color:var(--muted);font-size:12.5px;cursor:pointer}
+.link-btn:hover{color:var(--ink);text-decoration:underline}
+.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px 5px 10px;font-size:12px;color:var(--muted);white-space:nowrap}
+.pill i{width:6px;height:6px;border-radius:50%;background:var(--faint);display:block}
+.pill.ok i{background:var(--green)}
+.pill.warn i{background:#d97706}
+.pill.ok{color:#1f5140;border-color:#cfe5da}
+.pill.warn{color:#8a4b12;border-color:#f0dfc4}
+.pill:hover{border-color:var(--line-strong)}
+
+/* ---------- views ---------- */
+.view{flex:1;min-height:0;overflow:auto}
+.setup-inner{max-width:780px;margin:0 auto;padding:18px 0 44px}
+.hero{padding:10px 0 22px}
+.eyebrow{font-size:11.5px;letter-spacing:.14em;color:var(--faint);font-weight:600;text-transform:uppercase}
+h1{font-size:29px;line-height:1.25;letter-spacing:-.02em;font-weight:650;margin:8px 0 10px}
+.lede{color:var(--muted);font-size:13.5px;line-height:1.75;margin:0;max-width:660px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(21,23,26,.03)}
+.form{padding:4px 22px 20px}
+.form-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px 0;border-bottom:1px solid var(--line)}
+.form-row .row-label label{font-size:13.5px;font-weight:600;display:block}
+.hint{font-size:11.5px;color:var(--faint);margin-top:3px;line-height:1.5}
+.row-control{display:flex;align-items:center;gap:8px;flex:none}
+input[type=number]{
+  width:104px;padding:8px 11px;border:1px solid var(--line-strong);border-radius:9px;background:#fff;
+  font-size:14.5px;font-weight:550;text-align:right;font-variant-numeric:tabular-nums;outline:none;
+  transition:border-color .15s, box-shadow .15s; appearance:textfield; -moz-appearance:textfield;
+}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(21,23,26,.07)}
+input[type=number]:hover{border-color:#bdbdb6}
+.range input{width:108px}
+.dash{color:var(--faint);padding:0 2px}
+.unit{font-size:12px;color:var(--faint);margin-left:1px}
+.weights{gap:14px}
+.weights .w{display:flex;flex-direction:column;gap:4px}
+.weights .w span{font-size:11px;color:var(--muted);text-align:right;padding-right:2px}
+.weights .w input{width:76px}
+.weight-strip{display:flex;align-items:center;gap:14px;padding:0 0 14px}
+.weight-legend{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.weight-bar{flex:1;max-width:230px;margin-left:auto;height:6px;border-radius:999px;overflow:hidden;display:flex;background:#ecece8}
+.weight-bar i{display:block;height:100%;width:0;transition:width .25s ease}
+.weight-bar .wp{background:#15171a}
+.weight-bar .wc{background:#7b8494}
+.weight-bar .wv{background:#cfd3d8}
+
+details.adv{border-top:1px solid var(--line);padding:12px 0 2px}
+details.adv summary{cursor:pointer;font-size:12.5px;color:var(--muted);list-style:none;user-select:none;display:flex;align-items:center;gap:6px}
+details.adv summary::-webkit-details-marker{display:none}
+details.adv summary:before{content:"＋";font-size:12px;color:var(--faint)}
+details.adv[open] summary:before{content:"－"}
+details.adv summary:hover{color:var(--ink)}
+.adv-grid{display:flex;gap:28px;flex-wrap:wrap;padding:12px 0 6px}
+.adv-grid label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+.adv-grid input{width:92px}
+.adv-grid em{font-style:normal;font-size:11px;color:var(--faint)}
+
+.notice{margin-top:14px;border-radius:10px;padding:10px 13px;font-size:12.5px;line-height:1.65;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.notice.warn{background:#fffbeb;border:1px solid #f3e2b8;color:#7a4a12}
+.notice.ok{background:#f0fbf6;border:1px solid #c9e8d9;color:#175c41}
+.notice .link-btn{color:inherit;text-decoration:underline;font-size:12.5px}
+.form-error{margin-top:12px;border-radius:10px;padding:9px 13px;font-size:12.5px;background:#fef2f2;border:1px solid #f3c9c9;color:var(--red)}
+
+.actions{display:flex;align-items:center;gap:16px;padding-top:16px;flex-wrap:wrap}
+.primary{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid var(--ink);background:var(--ink);color:#fff;
+  border-radius:10px;padding:11px 22px;font-size:14px;font-weight:600;letter-spacing:.01em;
+  transition:background .15s, transform .06s;
+}
+.primary:hover{background:#000}
+.primary:active{transform:translateY(1px)}
+.primary:disabled{opacity:.45;cursor:default}
+.primary svg{display:block}
+.estimate{font-size:12px;color:var(--faint)}
+.ghost{
+  border:1px solid var(--line-strong);background:transparent;color:var(--ink);border-radius:10px;
+  padding:10px 16px;font-size:13px;transition:background .15s,border-color .15s;
+}
+.ghost:hover{background:#f1f1ec;border-color:#c4c4bd}
+.ghost:disabled{opacity:.45;cursor:default}
+.ghost.small{padding:6px 12px;font-size:12px;border-radius:9px}
+
+/* ---------- log page ---------- */
+.run-card{padding:22px}
+.progress{height:6px;border-radius:999px;background:#ecece8;overflow:hidden;position:relative}
+.bar{height:100%;width:0;border-radius:999px;background:var(--ink);transition:width .35s ease}
+.bar.indet{width:32% !important;transition:none;animation:indet 1.25s ease-in-out infinite}
+@keyframes indet{0%{transform:translateX(-120%)}100%{transform:translateX(330%)}}
+.progress-meta{display:flex;justify-content:space-between;gap:16px;margin-top:9px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.log{
+  margin-top:16px;background:#fbfbf9;border:1px solid var(--line);border-radius:12px;padding:12px 14px;
+  height:380px;overflow:auto;font-family:var(--mono);font-size:11.5px;line-height:1.75;color:#4b5563;
+  white-space:pre-wrap;word-break:break-word;
+}
+.log:empty::before{content:"等待输出…";color:var(--faint)}
+.log .ln.item{color:var(--ink);font-weight:600}
+.log .ln.res{color:#1f6b52}
+.log .ln.err{color:var(--red)}
+.run-actions{display:flex;align-items:center;gap:14px;margin-top:14px;flex-wrap:wrap}
+.run-actions .hint{margin-top:0}
+
+/* ---------- inventory page ---------- */
+.inv-inner{max-width:1040px;margin:0 auto;padding:18px 0 44px}
+.inv-inner .hero{padding-bottom:18px}
+.inv-inner .notice{margin:0 0 12px}
+.inv-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.inv-stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 16px 12px;min-width:0}
+.inv-stat .label{font-size:11.5px;color:var(--faint);letter-spacing:.02em}
+.inv-stat .value{font-size:22px;font-weight:650;letter-spacing:-.01em;margin-top:3px;font-variant-numeric:tabular-nums;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inv-stat .value.mono{font-family:var(--mono);font-size:21px}
+.inv-stat .value.small{font-size:12.5px;font-weight:600;line-height:1.5;margin-top:8px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.inv-stat .value.is-error{color:var(--red)}
+.inv-stat .sub{font-size:11px;color:var(--faint);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inv-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.inv-toolbar .ghost{padding:8px 14px;font-size:12.5px;border-radius:9px;background:var(--card)}
+.search-input{
+  width:230px;padding:8px 12px;border:1px solid var(--line-strong);border-radius:9px;background:#fff;
+  font-size:13px;outline:none;transition:border-color .15s,box-shadow .15s;
+}
+.search-input:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(21,23,26,.07)}
+.filter-select{padding:8px 10px;border:1px solid var(--line-strong);border-radius:9px;background:#fff;font-size:12.5px;color:var(--ink);outline:none}
+.filter-select:focus{border-color:var(--ink)}
+.inv-shown{margin-left:auto;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.inv-card{overflow:hidden}
+.inv-table-wrap{overflow-x:auto}
+.inv-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.inv-table th{
+  text-align:left;font-weight:600;color:var(--muted);font-size:11.5px;white-space:nowrap;
+  padding:10px 12px;background:#fafaf8;border-bottom:1px solid var(--line);
+}
+.inv-table td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.inv-table tbody tr:last-child td{border-bottom:none}
+.inv-table tbody tr:hover{background:#fbfbf9}
+.inv-table .ta-right{text-align:right}
+.inv-name{font-weight:550;min-width:190px}
+.inv-assetid{font-family:var(--mono);font-size:11px;color:var(--faint);white-space:nowrap}
+.inv-price{font-family:var(--mono);font-size:12px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.inv-status{color:var(--muted);font-size:11.5px;line-height:1.5;min-width:110px}
+.inv-time{white-space:nowrap;font-variant-numeric:tabular-nums}
+.inv-time.is-cooling{color:var(--amber);font-weight:600}
+.inv-links{white-space:nowrap}
+.inv-links a{color:var(--muted);text-decoration:none;font-size:11.5px;border-bottom:1px dashed var(--line-strong)}
+.inv-links a:hover{color:var(--ink);border-bottom-style:solid}
+.inv-links a + a{margin-left:9px}
+.yes{color:#1f6b52;font-weight:600}
+.no{color:var(--red);font-weight:600}
+.tag-sub{font-size:10.5px;color:var(--faint);font-weight:400;margin-left:3px;white-space:nowrap}
+.inv-empty{padding:36px 20px;text-align:center;color:var(--faint);font-size:12.5px;line-height:1.7}
+
+/* ---------- login page ---------- */
+.login-card{padding:22px 24px 20px}
+.steps{display:flex;flex-direction:column;gap:14px;margin-bottom:20px}
+.step{display:flex;gap:12px;align-items:flex-start}
+.step-no{flex:none;width:24px;height:24px;border-radius:50%;background:#ecece7;color:var(--ink);font-size:12px;font-weight:650;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.step b{font-size:13.5px;font-weight:600;display:block}
+.step p{margin:3px 0 0;font-size:12.5px;color:var(--muted);line-height:1.65}
+.login-status{display:flex;gap:10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0;margin-bottom:14px;flex-wrap:wrap}
+.ls-item{flex:1;min-width:150px;display:flex;gap:9px;align-items:center;border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:#fbfbf9}
+.ls-dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.ls-item.ok .ls-dot{background:var(--green)}
+.ls-item.warn .ls-dot{background:#d97706}
+.ls-label{font-size:11px;color:var(--faint);line-height:1.4}
+.ls-value{font-size:12.5px;color:var(--ink);font-weight:550;line-height:1.5}
+.login-card .notice{margin-top:0;margin-bottom:12px}
+.login-card .form-error{margin:0 0 12px}
+.login-card .actions{padding-top:0;gap:12px}
+.login-foot{margin-top:14px;font-size:11.5px;color:var(--faint);line-height:1.7;min-height:19px}
+
+/* ---------- report view ---------- */
+.view.result{overflow:hidden;display:flex;flex-direction:column;padding-bottom:18px}
+.result-wrap{display:flex;flex-direction:column;flex:1;min-height:0}
+.report-pane{display:flex;flex-direction:column;flex:1;min-height:0}
+.result-bar{display:flex;align-items:center;gap:14px;padding:6px 0 12px;flex:none}
+.result-meta{flex:1;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.result-actions{display:flex;align-items:center;gap:16px;flex:none}
+.report-frame{flex:1;min-height:0;width:100%;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(21,23,26,.03)}
+.report-pane .notice{margin:0 0 12px;flex:none}
+.empty-card{margin:9vh auto 0;max-width:460px;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:34px 34px 30px;box-shadow:0 1px 2px rgba(21,23,26,.03)}
+.empty-card .eyebrow{display:block}
+.empty-card h2{font-size:19px;margin:7px 0 8px;font-weight:650;letter-spacing:-.01em}
+.empty-card p{color:var(--muted);font-size:13px;line-height:1.75;margin:0 0 18px}
+
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,8px);background:var(--ink);color:#fff;
+  font-size:12.5px;padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;
+  transition:opacity .2s, transform .2s;max-width:80vw;text-align:center;z-index:50;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- auth pills / clickable login cards ---------- */
+.top-right{gap:8px}
+.pill{padding:6px 12px 6px 10px}
+.pill:disabled{opacity:.65;cursor:default}
+.ls-item{position:relative;display:flex;align-items:flex-start;gap:9px;text-align:left;font:inherit;color:inherit;cursor:pointer;background:#fbfbf9;border:1px solid var(--line);border-radius:11px;padding:11px 30px 11px 12px;transition:border-color .15s,background .15s,box-shadow .15s;flex:1;min-width:160px}
+.ls-item:hover{border-color:var(--line-strong);background:#fff;box-shadow:0 2px 8px rgba(21,23,26,.05)}
+.ls-item:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.ls-item.static{cursor:default}
+.ls-item.static:hover{border-color:var(--line);background:#fbfbf9;box-shadow:none}
+.ls-item .ls-dot{margin-top:4px}
+.ls-body{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.ls-dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.ls-item.ok .ls-dot{background:var(--green)}
+.ls-item.warn .ls-dot{background:#d97706}
+.ls-label{font-size:11px;color:var(--faint);line-height:1.4}
+.ls-value{font-size:12.5px;color:var(--ink);font-weight:600;line-height:1.5}
+.ls-sub{font-size:11px;color:var(--faint);line-height:1.45;margin-top:1px}
+.ls-go{position:absolute;right:10px;top:9px;font-size:12px;color:var(--faint);line-height:1;transition:color .15s,transform .15s}
+.ls-item:hover .ls-go{color:var(--ink);transform:translate(1px,-1px)}
+.status-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 9px;font-size:12px;color:var(--muted)}
+.status-head .status-title{font-weight:600;color:var(--ink)}
+.status-head .status-time{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.status-head .link-btn{margin-left:auto;color:var(--ink)}
+.status-head .link-btn:disabled{color:var(--faint);text-decoration:none;cursor:default}
+.login-status{gap:10px}
+
+/* ---------- report library (list + detail) ---------- */
+.report-list-view{flex:1;min-height:0;overflow:auto;padding:6px 0 26px}
+.report-list-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;max-width:940px;margin:0 auto;padding:6px 0 4px}
+.report-list-head h1{font-size:26px;margin:6px 0 8px}
+.report-list-head .lede{font-size:13px;max-width:610px}
+.report-list-tools{display:flex;align-items:center;gap:12px;flex:none;padding-bottom:4px}
+.report-count{font-size:12px;color:var(--faint);white-space:nowrap}
+.rpt-list{display:flex;flex-direction:column;gap:10px;max-width:940px;margin:16px auto 0}
+.rpt-card{position:relative;display:flex;align-items:center;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 14px 15px 18px;cursor:pointer;transition:border-color .15s,box-shadow .15s;box-shadow:0 1px 2px rgba(21,23,26,.03)}
+.rpt-card:hover{border-color:var(--line-strong);box-shadow:0 4px 14px rgba(21,23,26,.06)}
+.rpt-card:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.rpt-main{flex:1;min-width:0}
+.rpt-name{font-size:15px;font-weight:650;margin:0 0 4px;letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px}
+.rpt-meta{font-size:12px;color:var(--muted);line-height:1.55;font-variant-numeric:tabular-nums;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rpt-score{flex:none;display:flex;align-items:center;gap:7px;padding-right:2px}
+.rpt-score b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.rpt-grade{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:8px;font-size:12px;font-weight:700;padding:0 6px;background:#f0f0eb;color:var(--muted)}
+.rpt-grade.g-s{background:#ede9fe;color:#6d28d9}
+.rpt-grade.g-a{background:#dcfce7;color:#15803d}
+.rpt-grade.g-b{background:#e0f2fe;color:#0369a1}
+.rpt-grade.g-c{background:#fef3c7;color:#a16207}
+.rpt-grade.g-d{background:#fee2e2;color:#b91c1c}
+.rpt-more{flex:none;width:32px;height:32px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0 0 7px;transition:background .15s,border-color .15s,color .15s}
+.rpt-more:hover,.rpt-more.open{background:#f2f2ed;border-color:var(--line);color:var(--ink)}
+.detail-bar{gap:12px;padding:4px 0 12px}
+.detail-heading{flex:1;min-width:0}
+.detail-name{font-size:15px;font-weight:650;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail-heading .result-meta{padding:0;font-size:11.5px;line-height:1.5}
+.result-actions{gap:14px}
+.rpt-more-btn{flex:none;width:30px;height:30px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0 0 7px;transition:background .15s,border-color .15s,color .15s}
+.rpt-more-btn:hover,.rpt-more-btn.open{background:#f2f2ed;border-color:var(--line);color:var(--ink)}
+
+/* ---------- popup menu & modal ---------- */
+.menu-pop{position:fixed;z-index:80;min-width:146px;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:5px;box-shadow:0 12px 32px rgba(21,23,26,.14),0 2px 6px rgba(21,23,26,.06)}
+.menu-item{display:flex;align-items:center;width:100%;border:none;background:transparent;border-radius:8px;padding:8px 10px;font-size:12.5px;text-align:left;color:var(--ink)}
+.menu-item:hover{background:#f3f3ef}
+.menu-item.danger{color:var(--red)}
+.menu-item.danger:hover{background:#fef2f2}
+.modal-mask{position:fixed;inset:0;background:rgba(21,23,26,.32);z-index:100;display:flex;align-items:center;justify-content:center;padding:24px}
+.modal{width:min(430px,100%);background:var(--card);border-radius:16px;border:1px solid var(--line);box-shadow:0 24px 64px rgba(21,23,26,.22);padding:22px 22px 18px}
+.modal h3{font-size:16px;font-weight:650;margin:0 0 10px}
+.modal-text{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 12px}
+.modal-label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.modal-input{width:100%;padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;font-size:14px;outline:none}
+.modal-input:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(21,23,26,.07)}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap}
+.modal-actions .ghost,.modal-actions .primary,.modal-actions .danger-btn{padding:9px 16px;font-size:13px;border-radius:10px}
+.danger-btn{border:1px solid var(--red);background:var(--red);color:#fff;font-weight:600}
+.danger-btn:hover{background:#9f1c13}
+.share-path{margin-top:4px;padding:10px 12px;background:#fbfbf9;border:1px solid var(--line);border-radius:9px;font-family:var(--mono);font-size:11.5px;color:var(--ink);word-break:break-all;line-height:1.6}
+.danger-link{color:var(--red)}
+.danger-link:hover{color:#8f1b13}
+
+/* ---------- backtest (price revisit) ---------- */
+.bt-panel{flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 10px;box-shadow:0 1px 2px rgba(21,23,26,.03)}
+.bt-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.bt-info{flex:1;min-width:220px}
+.bt-title{font-size:12.5px;font-weight:650;color:var(--ink);display:flex;align-items:center;gap:7px}
+.bt-tag{font-size:10.5px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;background:#fafaf8}
+.bt-desc{font-size:11.5px;color:var(--muted);line-height:1.65;margin-top:3px;font-variant-numeric:tabular-nums}
+.bt-desc b{font-weight:650}
+.bt-note{color:var(--faint);font-size:11px}
+.bt-items{margin-top:8px;max-height:138px;overflow:auto;border-top:1px solid var(--line);padding-top:6px}
+.bt-table{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums}
+.bt-table th{text-align:right;font-weight:600;color:var(--faint);font-size:11px;padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap;background:transparent;position:static}
+.bt-table td{text-align:right;padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bt-table tbody tr:last-child td{border-bottom:none}
+.bt-table th.left,.bt-table td.left{text-align:left;white-space:normal;min-width:180px}
+.bt-table + .bt-note{display:block;margin-top:6px}
+.up{color:var(--green);font-weight:600}
+.down{color:var(--red);font-weight:600}
+.bt-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:940px;margin:12px auto 0;font-size:11.5px;color:var(--muted)}
+.bt-sum-label{font-weight:600;color:var(--ink);margin-right:2px}
+.bt-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bt-chip b{font-weight:650}
+.rpt-bt{font-size:11.5px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
+.rpt-bt b{font-weight:650}
+
+@media (max-width:980px){
+  .inv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .top-right{flex-wrap:wrap}
+  .report-list-head{align-items:flex-start}
+}
+@media (max-width:760px){
+  .rpt-card{gap:10px;padding-left:14px}
+  .rpt-score b{font-size:17px}
+  .detail-bar{flex-wrap:wrap}
+  .detail-heading{order:3;flex-basis:100%}
+  .login-status{flex-direction:column}
+}
+@media (max-width:900px){
+  .brand-sub{display:none}
+  .brand-name{font-size:13px}
+  .nav{margin-left:0}
+  .nav button{padding:7px 10px}
+}
+@media (max-width:760px){
+  .wrap{padding:0 18px}
+  .top-wrap{flex-wrap:wrap;row-gap:10px}
+  .top-right{margin-left:0}
+  .form-row{flex-direction:column;align-items:flex-start;gap:10px}
+  .weights-row .row-control{flex-wrap:wrap}
+  h1{font-size:24px}
+  .inv-stats{grid-template-columns:1fr}
+  .search-input{width:100%;max-width:none;flex:1}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="wrap top-wrap">
+      <div class="brand">
+        <span class="mark">¥</span>
+        <div>
+          <div class="brand-name">余额差分仪</div>
+          <div class="brand-sub">Steam 余额差分析 · 只读 · 本地运行 · <span id="appVersion">v1.1.1</span></div>
+        </div>
+      </div>
+      <nav class="nav" id="navTabs" aria-label="功能页">
+        <button type="button" data-page="setup" class="active">筛选条件</button>
+        <button type="button" data-page="inventory">库存管理</button>
+        <button type="button" data-page="log">运行日志<span class="nav-dot" id="dotLog" hidden></span></button>
+        <button type="button" data-page="login">登录助手<span class="nav-dot" id="dotLogin" hidden></span></button>
+        <button type="button" data-page="report">分析报告</button>
+      </nav>
+      <div class="top-right">
+        <button class="pill" id="pillSteam" type="button" title="点击刷新登录状态"><i></i><span id="pillSteamText">Steam 检查中…</span></button>
+        <button class="pill" id="pillBuff" type="button" title="点击刷新登录状态"><i></i><span id="pillBuffText">Buff 检查中…</span></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 页面 1：筛选条件 -->
+  <main class="view" id="pageSetup">
+    <div class="wrap">
+      <div class="setup-inner">
+        <div class="hero">
+          <div class="eyebrow">筛选条件</div>
+          <h1>找到余额差更划算的饰品</h1>
+          <p class="lede">先用 SteamDT 榜单粗筛，再逐件实时核对 Buff 价格、Steam 卖单墙和 30 天历史成交，按利润率、价格稳定性、月成交量综合打分；报告里还会估算每件饰品的预计售出天数。</p>
+        </div>
+
+        <section class="card form">
+          <div class="form-row">
+            <div class="row-label">
+              <label for="minPrice">Buff 成本区间</label>
+              <div class="hint">饰品在 Buff 上的买入价范围，单位：元；按自己的预算自由填写</div>
+            </div>
+            <div class="row-control range">
+              <input id="minPrice" type="number" min="0" step="1" inputmode="decimal" placeholder="最低价" aria-label="最低价">
+              <span class="dash">–</span>
+              <input id="maxPrice" type="number" min="0" step="1" inputmode="decimal" placeholder="最高价" aria-label="最高价">
+              <span class="unit">元</span>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="row-label">
+              <label for="minVolume">候选池最低成交量</label>
+              <div class="hint">30 天榜单成交量门槛，只影响候选数量，不参与评分</div>
+            </div>
+            <div class="row-control">
+              <input id="minVolume" type="number" min="0" step="10" inputmode="numeric" aria-label="最低成交量">
+              <span class="unit">笔</span>
+            </div>
+          </div>
+
+          <div class="form-row weights-row">
+            <div class="row-label">
+              <label>综合评分权重</label>
+              <div class="hint">不必凑成 100，程序会自动按比例归一化</div>
+            </div>
+            <div class="row-control weights">
+              <label class="w"><span>利润率</span><input id="wProfit" type="number" min="0" step="5" inputmode="decimal" aria-label="利润率权重"></label>
+              <label class="w"><span>稳定性</span><input id="wCv" type="number" min="0" step="5" inputmode="decimal" aria-label="稳定性权重"></label>
+              <label class="w"><span>成交量</span><input id="wVolume" type="number" min="0" step="5" inputmode="decimal" aria-label="成交量权重"></label>
+            </div>
+          </div>
+
+          <div class="weight-strip">
+            <div class="weight-legend" id="weightLegend">利润率 40% · 稳定性 35% · 成交量 25%</div>
+            <div class="weight-bar" id="weightBar" aria-hidden="true">
+              <i class="wp"></i><i class="wc"></i><i class="wv"></i>
+            </div>
+          </div>
+
+          <details class="adv">
+            <summary>高级选项</summary>
+            <div class="adv-grid">
+              <label>
+                <span>深度校验件数</span>
+                <input id="verifyTop" type="number" min="1" max="120" step="1" inputmode="numeric">
+                <em>逐件实时请求，件数越多越慢</em>
+              </label>
+              <label>
+                <span>报告展示条数</span>
+                <input id="topN" type="number" min="1" max="120" step="1" inputmode="numeric">
+              </label>
+            </div>
+          </details>
+
+          <div class="notice warn" id="loginNotice" hidden>
+            <span id="loginNoticeText">未检测到 Steam 登录：仍可运行，但拿不到 30 天历史，无法计算综合评分（会显示“数据不足”）。</span>
+            <button class="link-btn" id="btnLogin" type="button">去登录助手页</button>
+          </div>
+
+          <div class="form-error" id="formError" hidden></div>
+
+          <div class="actions">
+            <button class="primary" id="btnRun" type="button">
+              <span>开始分析</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+            <span class="estimate" id="estimate"></span>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- 页面 2：库存管理 -->
+  <main class="view" id="pageInventory" hidden>
+    <div class="wrap">
+      <div class="inv-inner">
+        <div class="hero">
+          <div class="eyebrow">库存管理</div>
+          <h1>看看库存里有什么、值多少钱</h1>
+          <p class="lede">只读读取你的 Steam CS2 库存，按 Steam 当前最低卖单估算每件饰品的人民币价值，并标注是否可出售、可交易以及交易冷却解禁时间。</p>
+        </div>
+
+        <div class="notice warn" id="invLoginNotice" hidden>
+          <span id="invLoginNoticeText">未检测到 Steam 登录，暂时无法读取库存。</span>
+          <button class="link-btn" id="btnInvLogin" type="button">去登录助手页</button>
+        </div>
+
+        <div class="inv-stats">
+          <div class="inv-stat">
+            <div class="label">库存总数</div>
+            <div class="value" id="invCount">—</div>
+            <div class="sub" id="invCountSub">等待读取库存</div>
+          </div>
+          <div class="inv-stat">
+            <div class="label">库存价值</div>
+            <div class="value mono" id="invTotal">—</div>
+            <div class="sub" id="invTotalSub">按 Steam 最低卖单估算（元）</div>
+          </div>
+          <div class="inv-stat">
+            <div class="label">税后价值</div>
+            <div class="value mono" id="invTax">—</div>
+            <div class="sub">扣除 Steam 手续费（÷1.15，元）</div>
+          </div>
+          <div class="inv-stat">
+            <div class="label">状态</div>
+            <div class="value small" id="invStatus">尚未读取</div>
+            <div class="sub" id="invTime">—</div>
+          </div>
+        </div>
+
+        <div class="inv-toolbar">
+          <button class="ghost" id="btnRefreshInv" type="button">刷新库存</button>
+          <input class="search-input" id="invSearch" type="search" placeholder="搜索饰品名称…" aria-label="搜索饰品名称">
+          <select class="filter-select" id="invFilter" aria-label="筛选库存">
+            <option value="all">全部饰品</option>
+            <option value="sellable">可出售</option>
+            <option value="unsellable">不可出售</option>
+            <option value="cooldown">冷却中</option>
+          </select>
+          <span class="inv-shown" id="invShown"></span>
+        </div>
+
+        <section class="card inv-card">
+          <div class="inv-empty" id="invEmpty">点击「刷新库存」读取你的 Steam CS2 库存。</div>
+          <div class="inv-table-wrap" id="invTableWrap" hidden>
+            <table class="inv-table">
+              <thead>
+                <tr>
+                  <th>物品名称</th>
+                  <th>assetid</th>
+                  <th>可出售</th>
+                  <th>可交易</th>
+                  <th>解禁时间</th>
+                  <th class="ta-right">最低价（元）</th>
+                  <th>链接</th>
+                  <th>状态说明</th>
+                </tr>
+              </thead>
+              <tbody id="invTbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- 页面 3：运行日志 -->
+  <main class="view" id="pageLog" hidden>
+    <div class="wrap">
+      <div class="setup-inner">
+        <div class="empty-card" id="logEmpty" hidden>
+          <span class="eyebrow">运行日志</span>
+          <h2>还没有运行日志</h2>
+          <p>到「筛选条件」页设置成本区间和权重后点击「开始分析」，这里会实时显示抓取、筛选和逐件校验的过程。</p>
+          <button class="primary" id="btnLogGoSetup" type="button">去筛选条件</button>
+        </div>
+        <div id="logPane" hidden>
+          <div class="hero">
+            <div class="eyebrow">运行日志</div>
+            <h1 id="runStage">正在准备…</h1>
+            <p class="lede">实时显示分析过程。可以切到其他页，分析会在后台继续；完成后会自动跳到「分析报告」页。</p>
+          </div>
+          <section class="card run-card">
+            <div class="progress"><div class="bar indet" id="runBar"></div></div>
+            <div class="progress-meta"><span id="runCount">—</span><span id="runTime">00:00</span></div>
+            <div class="log" id="logBox"></div>
+            <div class="form-error" id="runError" hidden></div>
+            <div class="run-actions">
+              <button class="ghost" id="btnStop" type="button">停止</button>
+              <button class="ghost" id="btnBackRun" type="button" hidden>返回修改条件</button>
+              <button class="ghost" id="btnGoReport" type="button" hidden>查看分析报告</button>
+              <span class="hint">停止后会尽可能保留已经完成的结果</span>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 页面 4：登录助手 -->
+  <main class="view" id="pageLogin" hidden>
+    <div class="wrap">
+      <div class="setup-inner">
+        <div class="hero">
+          <div class="eyebrow">登录助手</div>
+          <h1>登录 Steam，获取 30 天历史数据</h1>
+          <p class="lede">Steam 的近 30 天成交历史和库存读取需要登录后才能使用。登录信息只保存在本机 .secrets 文件夹，并用当前 Windows 账户加密（DPAPI）；关闭登录浏览器后会自动清除临时缓存，不上传、不交易。</p>
+        </div>
+
+        <section class="card login-card">
+          <div class="steps">
+            <div class="step">
+              <span class="step-no">1</span>
+              <div>
+                <b>点击「打开登录浏览器」，或直接点下面任意一张状态卡片</b>
+                <p>会弹出一个独立的浏览器窗口，并同时打开 Steam 和 Buff 两个登录标签页，不影响你平时用的浏览器。</p>
+              </div>
+            </div>
+            <div class="step">
+              <span class="step-no">2</span>
+              <div>
+                <b>在窗口里登录 Steam（Buff 可顺便登录）</b>
+                <p>Steam 标签页按页面提示扫码或输入账号密码即可；想保存 Buff 登录的话，切到 Buff 标签页登录（可选）。</p>
+              </div>
+            </div>
+            <div class="step">
+              <span class="step-no">3</span>
+              <div>
+                <b>回到本页点击「完成并关闭登录窗口」</b>
+                <p>检测到登录后会自动保存凭证并实时更新下面的状态，不需要复制任何内容；点按钮后登录窗口会自动关闭。</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="status-head">
+            <span class="status-title">当前登录状态</span>
+            <span class="status-time" id="authCheckedAt"></span>
+            <button class="link-btn" id="btnRefreshAuth" type="button">↻ 刷新登录状态</button>
+          </div>
+          <div class="login-status">
+            <button type="button" class="ls-item" id="lsSteam" title="点击打开 Steam 登录页">
+              <span class="ls-dot"></span>
+              <span class="ls-body">
+                <span class="ls-label">Steam</span>
+                <span class="ls-value" id="lsSteamText">检查中…</span>
+                <span class="ls-sub" id="lsSteamDetail">点击打开 Steam 登录页</span>
+              </span>
+              <span class="ls-go" aria-hidden="true">↗</span>
+            </button>
+            <button type="button" class="ls-item" id="lsBuff" title="点击打开 Buff 登录页">
+              <span class="ls-dot"></span>
+              <span class="ls-body">
+                <span class="ls-label">Buff（可选）</span>
+                <span class="ls-value" id="lsBuffText">检查中…</span>
+                <span class="ls-sub" id="lsBuffDetail">点击打开 Buff 登录页</span>
+              </span>
+              <span class="ls-go" aria-hidden="true">↗</span>
+            </button>
+            <button type="button" class="ls-item" id="lsHelper" title="点击同时打开 Steam 与 Buff 登录页">
+              <span class="ls-dot"></span>
+              <span class="ls-body">
+                <span class="ls-label">登录浏览器</span>
+                <span class="ls-value" id="lsHelperText">未打开</span>
+                <span class="ls-sub" id="lsHelperDetail">点击同时打开 Steam 与 Buff 登录页</span>
+              </span>
+              <span class="ls-go" aria-hidden="true">↗</span>
+            </button>
+          </div>
+
+          <div class="notice warn" id="loginPageNotice" hidden>
+            <span id="loginPageNoticeText">当前还没有登录 Steam：仍然可以分析 Buff 实时价和 Steam 卖单墙，但拿不到 30 天历史，无法计算稳定性（CV）和综合评分，库存也无法读取。</span>
+          </div>
+          <div class="notice ok" id="loginPageSuccess" hidden>
+            <span>Steam 已登录，30 天历史数据和库存都可以正常读取了。</span>
+            <button class="link-btn" id="btnLoginGo" type="button">去筛选条件 →</button>
+          </div>
+
+          <div class="form-error" id="loginError" hidden></div>
+
+          <div class="actions">
+            <button class="primary" id="btnLoginStart" type="button">打开登录浏览器</button>
+            <button class="ghost" id="btnLoginFinish" type="button" hidden>我已登录，保存凭证</button>
+            <button class="ghost" id="btnLoginCancel" type="button" hidden>关闭登录浏览器</button>
+            <button class="link-btn" id="btnLoginBat" type="button">打不开浏览器？改用备用登录方式</button>
+            <button class="link-btn danger-link" id="btnClearAuth" type="button">清除登录凭证</button>
+          </div>
+          <div class="login-foot" id="loginFoot">登录凭证用当前 Windows 账户加密（DPAPI）保存在本机 .secrets 文件夹；登录浏览器的临时配置在关闭后自动清除；不会上传，不读取密码，也不执行任何交易操作。</div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- 页面 5：分析报告（一级：历史列表；二级：报告详情） -->
+  <main class="view result" id="pageReport" hidden>
+    <div class="wrap result-wrap">
+      <div class="report-pane" id="reportDetailView" hidden>
+        <div class="result-bar detail-bar">
+          <button class="ghost small" id="btnBackList" type="button">← 全部报告</button>
+          <div class="detail-heading">
+            <div class="detail-name" id="detailName">—</div>
+            <div class="result-meta" id="detailMeta">—</div>
+          </div>
+          <div class="result-actions">
+            <button class="link-btn" type="button" data-open="browser">浏览器打开</button>
+            <button class="link-btn" type="button" data-open="csv">打开 CSV</button>
+            <button class="link-btn" type="button" data-open="folder">输出文件夹</button>
+            <button class="rpt-more-btn" id="detailMore" type="button" title="更多操作" aria-label="更多操作">⋯</button>
+          </div>
+        </div>
+        <div class="notice warn" id="resultNotice" hidden>
+          <span id="resultNoticeText"></span>
+          <button class="link-btn" id="btnLogin2" type="button">去登录助手页</button>
+        </div>
+        <section class="bt-panel" id="btPanel">
+          <div class="bt-head">
+            <div class="bt-info">
+              <div class="bt-title">推荐后价格回看 <span class="bt-tag">本地回看</span></div>
+              <div class="bt-desc" id="btDesc">尚未回看：用当前 Steam 最低价对比这份报告里的推荐饰品。</div>
+            </div>
+            <button class="ghost small" id="btnBacktest" type="button">回看当前价格</button>
+          </div>
+          <div class="bt-items" id="btItems" hidden></div>
+        </section>
+        <iframe class="report-frame" id="reportFrame" title="分析报告"></iframe>
+      </div>
+
+      <div class="report-list-view" id="reportListView">
+        <div class="report-list-head">
+          <div>
+            <div class="eyebrow">分析报告</div>
+            <h1>历史分析报告</h1>
+            <p class="lede">每次分析都会自动保存一份报告。点击任意一份进入详情查看完整内容，并可点「回看当前价格」对比推荐后的涨跌；卡片右侧的「⋯」可以重命名、分享或删除。</p>
+          </div>
+          <div class="report-list-tools">
+            <span class="report-count" id="reportCountText"></span>
+            <button class="ghost small" id="btnNewReport" type="button">去筛选条件</button>
+          </div>
+        </div>
+        <div class="bt-summary" id="btSummary" hidden></div>
+        <div class="rpt-list" id="reportList"></div>
+        <div class="empty-card" id="reportEmpty" hidden>
+          <span class="eyebrow">分析报告</span>
+          <h2>还没有生成报告</h2>
+          <p>先到「筛选条件」页设置参数并点击「开始分析」。分析完成后，报告会自动保存到这里，并直接打开详情。</p>
+          <button class="primary" id="btnGoSetup" type="button">去筛选条件</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="menu-pop" id="reportMenu" hidden role="menu"></div>
+<div class="modal-mask" id="modalMask" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const state = {
+    page:"setup", activeReportId:null, reports:[], reportsLoaded:false, backtestStats:[],
+    jobRunning:false, hasJob:false, polling:false, pollId:null, next:0,
+    startedAt:0, timerId:null,
+    auth:null, authChecking:false, authCheckedAt:"", prevSteamOk:false,
+    login:null, loginTimer:null, loginError:"", loginDetectedToast:false,
+    inv:null, invAutoTried:false, invPolling:false, invPollId:null,
+    invSearch:"", invFilter:"all"
+  };
+  const el = {
+    minPrice:$("minPrice"), maxPrice:$("maxPrice"), minVolume:$("minVolume"),
+    wProfit:$("wProfit"), wCv:$("wCv"), wVolume:$("wVolume"),
+    verifyTop:$("verifyTop"), topN:$("topN"),
+    formError:$("formError"), estimate:$("estimate"), loginNotice:$("loginNotice"),
+    pillSteam:$("pillSteam"), pillSteamText:$("pillSteamText"),
+    pillBuff:$("pillBuff"), pillBuffText:$("pillBuffText"),
+    pageSetup:$("pageSetup"), pageInventory:$("pageInventory"), pageLog:$("pageLog"),
+    pageLogin:$("pageLogin"), pageReport:$("pageReport"),
+    runStage:$("runStage"), runBar:$("runBar"), runCount:$("runCount"), runTime:$("runTime"),
+    logBox:$("logBox"), runError:$("runError"), btnStop:$("btnStop"), btnBackRun:$("btnBackRun"),
+    btnGoReport:$("btnGoReport"), logPane:$("logPane"), logEmpty:$("logEmpty"),
+    reportFrame:$("reportFrame"), toast:$("toast"),
+    reportEmpty:$("reportEmpty"), reportListView:$("reportListView"), reportDetailView:$("reportDetailView"),
+    dotLog:$("dotLog"), dotLogin:$("dotLogin"),
+    btnLoginStart:$("btnLoginStart"), btnLoginFinish:$("btnLoginFinish"), btnLoginCancel:$("btnLoginCancel"),
+    loginError:$("loginError"), detailName:$("detailName"), detailMeta:$("detailMeta"), detailMore:$("detailMore"),
+    reportList:$("reportList"), reportCountText:$("reportCountText"),
+    modalMask:$("modalMask"), reportMenu:$("reportMenu")
+  };
+
+  async function api(path, opts){
+    const res = await fetch(path, Object.assign({headers:{"Content-Type":"application/json"}}, opts||{}));
+    let data = {};
+    try { data = await res.json(); } catch(e){}
+    if(!res.ok) throw new Error(data.error || ("请求失败 (" + res.status + ")"));
+    return data;
+  }
+  // 带超时的请求：超时抛出 Error("TIMEOUT")，便于把“一直转圈”变成明确提示
+  async function apiTimeout(path, ms, opts){
+    if(typeof AbortController === "undefined") return api(path, opts);
+    const ctrl = new AbortController();
+    const timer = setTimeout(()=>{ try{ ctrl.abort(); }catch(e){} }, ms);
+    try{
+      return await api(path, Object.assign({signal: ctrl.signal}, opts||{}));
+    }catch(e){
+      if(e && (e.name === "AbortError" || /abort/i.test(String(e.message || "")))) throw new Error("TIMEOUT");
+      throw e;
+    }finally{
+      clearTimeout(timer);
+    }
+  }
+  // 统一把网络层错误翻译成用户能看懂的提示
+  function netErrorText(e, fallback){
+    const msg = (e && e.message) ? String(e.message) : "";
+    if(msg === "TIMEOUT") return "请求超时：网络较慢或被代理阻塞，请检查网络或代理后重试";
+    if(/failed to fetch|networkerror|load failed|fetch failed/i.test(msg)){
+      return "无法连接本地服务（程序可能已退出），请重新打开 余额差分仪.exe";
+    }
+    return msg || fallback || "请求失败";
+  }
+  let toastTimer = null;
+  function toast(msg){
+    el.toast.textContent = msg;
+    el.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>el.toast.classList.remove("show"), 2800);
+  }
+  function num(x){ const node = typeof x === "string" ? $(x) : x; const v = node.value.trim(); return v === "" ? NaN : Number(v); }
+  function pad(n){ return String(n).padStart(2,"0"); }
+  function fmtTime(iso){
+    const d = new Date(iso);
+    if(isNaN(d.getTime())) return "";
+    return pad(d.getMonth()+1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  function fmtDateTime(iso){
+    const d = new Date(iso);
+    if(isNaN(d.getTime())) return "";
+    return d.getFullYear() + "/" + pad(d.getMonth()+1) + "/" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  function fmtClock(iso){
+    const d = new Date(iso);
+    if(isNaN(d.getTime())) return "";
+    return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  }
+  function fmtMoney(v){ const x = Number(v); return Number.isFinite(x) ? x.toFixed(2) : "—"; }
+  function fixed(v, n){ const x = Number(v); return Number.isFinite(x) ? x.toFixed(n) : "—"; }
+  function fmtG(v){ const x = Number(v); return Number.isFinite(x) ? String(Math.round(x * 100) / 100) : String(v == null ? "" : v); }
+  function fmtSignedPct(v){
+    const x = Number(v);
+    if(!Number.isFinite(x)) return "—";
+    return (x > 0 ? "+" : "") + x.toFixed(2) + "%";
+  }
+  function pctClass(v){ const x = Number(v); return x > 0 ? "up" : (x < 0 ? "down" : ""); }
+  function escapeHtml(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  // ---------------- 登录状态（实时） ----------------
+  function svcSteam(){ return (state.auth && state.auth.steam) || {}; }
+  function svcBuff(){ return (state.auth && state.auth.buff) || {}; }
+  function authSteamOk(){ return !!svcSteam().logged_in; }
+  function stateLabel(svc){
+    const map = {ok:"已登录", limited:"已登录（历史受限）", expired:"登录已过期", missing:"未登录", error:"检查失败"};
+    return map[(svc && svc.state) || ""] || "检查中…";
+  }
+  function updateAuthBusy(busy){
+    const btn = $("btnRefreshAuth");
+    if(btn){ btn.disabled = busy; btn.textContent = busy ? "正在检查登录状态…" : "↻ 刷新登录状态"; }
+    el.pillSteam.disabled = busy;
+    el.pillBuff.disabled = busy;
+  }
+  function renderAuth(){
+    const s = svcSteam(), b = svcBuff();
+    function applyPill(pill, textEl, svc, label){
+      pill.classList.remove("ok", "warn");
+      let text;
+      if(!svc || !svc.state || svc.state === "checking"){ text = label + " 检查中…"; }
+      else if(svc.state === "ok"){ pill.classList.add("ok"); text = label + " 已登录"; }
+      else if(svc.state === "limited"){ pill.classList.add("warn"); text = label + " 历史受限"; }
+      else if(svc.state === "expired"){ pill.classList.add("warn"); text = label + " 登录已过期"; }
+      else if(svc.state === "missing"){ text = label + " 未登录"; }
+      else { pill.classList.add("warn"); text = label + " 状态未知"; }
+      textEl.textContent = text;
+      pill.title = (svc && svc.detail ? svc.detail + " · " : "") + "点击刷新登录状态";
+    }
+    applyPill(el.pillSteam, el.pillSteamText, s, "Steam");
+    applyPill(el.pillBuff, el.pillBuffText, b, "Buff");
+
+    const lsSteam = $("lsSteam");
+    lsSteam.classList.remove("ok", "warn");
+    if(s.logged_in && s.state === "ok") lsSteam.classList.add("ok");
+    else if(s.state === "limited" || s.state === "expired" || s.state === "error") lsSteam.classList.add("warn");
+    const steamTextMap = {ok:"已登录", limited:"已登录（历史受限）", expired:"登录已过期，点击重新登录", missing:"未登录，点击登录", error:"检查失败，点击重试"};
+    $("lsSteamText").textContent = steamTextMap[s.state] || "检查中…";
+    $("lsSteamDetail").textContent = s.state === "ok"
+      ? ("30 天历史可用" + (s.account_name ? " · " + s.account_name : "") + " · 点击打开 Steam 登录页")
+      : (s.detail || "点击打开 Steam 登录页");
+
+    const lsBuff = $("lsBuff");
+    lsBuff.classList.remove("ok", "warn");
+    if(b.state === "ok") lsBuff.classList.add("ok");
+    else if(b.state === "expired" || b.state === "error") lsBuff.classList.add("warn");
+    const buffTextMap = {ok:"已登录", expired:"登录已过期，点击重新登录", missing:"未登录（可选），点击登录", error:"检查失败，点击重试"};
+    $("lsBuffText").textContent = buffTextMap[b.state] || "检查中…";
+    $("lsBuffDetail").textContent = b.state === "ok"
+      ? ("Buff 登录有效" + (b.account_name ? " · " + b.account_name : "") + " · 点击打开 Buff 登录页")
+      : (b.detail || "点击打开 Buff 登录页");
+
+    $("authCheckedAt").textContent = state.authCheckedAt ? ("上次检查 " + fmtClock(state.authCheckedAt)) : "";
+
+    const setupWarn = !s.logged_in || s.state === "limited" || s.state === "error";
+    el.loginNotice.hidden = !setupWarn;
+    if(setupWarn){
+      $("loginNoticeText").textContent = s.state === "limited"
+        ? "Steam 登录有效，但 30 天历史接口暂时受限：评分可能显示“数据不足”。可稍后刷新登录状态或重新登录。"
+        : s.state === "expired"
+          ? "Steam 登录已过期：仍可运行，但拿不到 30 天历史，无法计算综合评分（会显示“数据不足”）。"
+          : s.state === "error"
+            ? "暂时无法确认 Steam 登录状态（网络异常）：仍可运行，但 30 天历史可能无法读取。"
+            : "未检测到 Steam 登录：仍可运行，但拿不到 30 天历史，无法计算综合评分（会显示“数据不足”）。";
+    }
+    const invWarn = !s.logged_in;
+    $("invLoginNotice").hidden = !invWarn;
+    if(invWarn){
+      $("invLoginNoticeText").textContent = s.state === "expired"
+        ? "Steam 登录已过期，暂时无法读取库存。"
+        : "未检测到 Steam 登录，暂时无法读取库存。";
+    }
+    updateJobDots();
+    if(state.page === "login") renderLogin();
+    if(state.page === "inventory" && state.inv) renderInventory();
+  }
+  function applyAuth(auth){
+    if(!auth) return;
+    state.auth = auth;
+    state.authCheckedAt = auth.checked_at || "";
+    const nowOk = !!(auth.steam && auth.steam.logged_in);
+    if(nowOk && !state.prevSteamOk) state.invAutoTried = false;
+    state.prevSteamOk = nowOk;
+    renderAuth();
+  }
+  async function refreshAuth(force, showToast){
+    if(state.authChecking) return;
+    state.authChecking = true;
+    updateAuthBusy(true);
+    try{
+      // 强制刷新要联网探测 Steam/Buff，给 45 秒超时，避免网络卡住时界面永远显示“检查中”
+      const data = force
+        ? await apiTimeout("/api/auth/status?force=1", 45000)
+        : await api("/api/auth/status");
+      const auth = data.auth || data;
+      applyAuth(auth);
+      if(state.page === "inventory" && state.inv) renderInventory();
+      if(showToast){
+        toast("已刷新登录状态：Steam " + stateLabel(auth.steam || {}) + " · Buff " + stateLabel(auth.buff || {}));
+      }
+    }catch(e){
+      if(showToast) toast(netErrorText(e, "刷新登录状态失败"));
+    }finally{
+      state.authChecking = false;
+      updateAuthBusy(false);
+    }
+  }
+
+  // ---------------- 筛选条件输入 ----------------
+  function onFilterInput(){
+    updateEstimate();
+    hideError();
+  }
+  function updateWeightBar(){
+    const wp = Math.max(0, Number(el.wProfit.value) || 0);
+    const wc = Math.max(0, Number(el.wCv.value) || 0);
+    const wv = Math.max(0, Number(el.wVolume.value) || 0);
+    const sum = wp + wc + wv;
+    const bar = $("weightBar");
+    const widths = sum > 0 ? [wp/sum*100, wc/sum*100, wv/sum*100] : [0,0,0];
+    bar.querySelector(".wp").style.width = widths[0] + "%";
+    bar.querySelector(".wc").style.width = widths[1] + "%";
+    bar.querySelector(".wv").style.width = widths[2] + "%";
+    $("weightLegend").textContent = sum > 0
+      ? "利润率 " + Math.round(widths[0]) + "% · 稳定性 " + Math.round(widths[1]) + "% · 成交量 " + Math.round(widths[2]) + "%"
+      : "权重全部为 0，无法评分";
+    hideError();
+  }
+  function updateEstimate(){
+    const n = Math.max(1, Math.min(120, Math.round(Number(el.verifyTop.value) || 30)));
+    const mins = Math.max(1, Math.round((n * 2.6 + 20) / 60));
+    el.estimate.textContent = "将深度校验 " + n + " 件，预计约 " + mins + " 分钟";
+  }
+  function showError(msg){ el.formError.textContent = msg; el.formError.hidden = false; }
+  function hideError(){ el.formError.hidden = true; }
+
+  function collect(){
+    const min = num("minPrice"), max = num("maxPrice"), vol = num("minVolume");
+    const wp = num("wProfit"), wc = num("wCv"), wv = num("wVolume");
+    const vt = num("verifyTop"), tp = num("topN");
+    if(!Number.isFinite(min) || !Number.isFinite(max)) return {ok:false, err:"请在成本区间填写数字"};
+    if(min < 0) return {ok:false, err:"最低价不能小于 0"};
+    if(max <= min) return {ok:false, err:"最高价必须大于最低价"};
+    if(!Number.isFinite(vol) || Math.abs(vol - Math.round(vol)) > 1e-9 || vol < 0) return {ok:false, err:"最低成交量必须是 0 或正整数"};
+    if(![wp,wc,wv].every(Number.isFinite) || [wp,wc,wv].some(x => x < 0)) return {ok:false, err:"权重必须是不小于 0 的数字"};
+    if(wp + wc + wv <= 0) return {ok:false, err:"三个权重不能全部为 0，至少给一项正数"};
+    if(!Number.isFinite(vt) || Math.abs(vt - Math.round(vt)) > 1e-9 || vt < 1 || vt > 120) return {ok:false, err:"深度校验件数需在 1–120 之间"};
+    if(!Number.isFinite(tp) || Math.abs(tp - Math.round(tp)) > 1e-9 || tp < 1 || tp > 120) return {ok:false, err:"报告展示条数需在 1–120 之间"};
+    return {ok:true, params:{min_price:min, max_price:max, min_volume:Math.round(vol),
+      weight_profit:wp, weight_cv:wc, weight_volume:wv, verify_top:Math.round(vt), top:Math.round(tp)}};
+  }
+
+  // ---------------- 页面切换 ----------------
+  function updateJobDots(){
+    el.dotLog.hidden = !state.jobRunning;
+    const L = state.login || {};
+    const st = L.state || {};
+    el.dotLogin.hidden = !(L.running && st.stage !== "error");
+  }
+  function setPage(name){
+    state.page = name;
+    el.pageSetup.hidden = name !== "setup";
+    el.pageInventory.hidden = name !== "inventory";
+    el.pageLog.hidden = name !== "log";
+    el.pageLogin.hidden = name !== "login";
+    el.pageReport.hidden = name !== "report";
+    document.querySelectorAll("#navTabs button").forEach(b=>b.classList.toggle("active", b.dataset.page === name));
+    closeReportMenu();
+    if(name === "inventory") loadInventory({auto:true});
+    if(name === "log") renderLog();
+    if(name === "login"){ renderLogin(); refreshLoginStatus(); }
+    if(name === "report"){ renderReportPage(); loadReports(); }
+  }
+  async function refreshStatus(){
+    try{
+      const s = await api("/api/status");
+      if(s.app_version){
+        const av = $("appVersion");
+        if(av) av.textContent = "v" + s.app_version;
+      }
+      if(s.auth){
+        state.auth = s.auth;
+        state.authCheckedAt = s.auth.checked_at || "";
+        const nowOk = !!(s.auth.steam && s.auth.steam.logged_in);
+        if(nowOk && !state.prevSteamOk) state.invAutoTried = false;
+        state.prevSteamOk = nowOk;
+      }
+      renderAuth();
+      if(state.page === "inventory" && state.inv) renderInventory();
+      if(s.running && !state.jobRunning){
+        state.jobRunning = true;
+        state.startedAt = Date.now();
+        state.hasJob = true;
+        enterRunView();
+        beginPolling();
+      }
+      updateJobDots();
+    }catch(e){
+      el.pillSteamText.textContent = "Steam 状态未知";
+      el.pillBuffText.textContent = "Buff 状态未知";
+    }
+  }
+
+  // ---------------- 登录助手 ----------------
+  function scheduleLoginPoll(){
+    clearTimeout(state.loginTimer);
+    const L = state.login;
+    if((L && L.running) || state.page === "login"){
+      state.loginTimer = setTimeout(refreshLoginStatus, 1500);
+    }
+  }
+  async function refreshLoginStatus(){
+    try{
+      const data = await api("/api/login/status");
+      const wasRunning = !!(state.login && state.login.running);
+      const prevNotified = state.loginDetectedToast;
+      state.login = data;
+      if(data.auth){
+        const changed = JSON.stringify(state.auth) !== JSON.stringify(data.auth);
+        if(changed){
+          state.auth = data.auth;
+          state.authCheckedAt = data.auth.checked_at || "";
+          const nowOk = !!(data.auth.steam && data.auth.steam.logged_in);
+          if(nowOk && !state.prevSteamOk) state.invAutoTried = false;
+          state.prevSteamOk = nowOk;
+          renderAuth();
+          if(state.page === "inventory" && state.inv) renderInventory();
+        }
+      }
+      if(data.running && data.state && data.state.steam && !prevNotified){
+        state.loginDetectedToast = true;
+        toast("已检测到 Steam 登录，凭证已自动保存");
+      }
+      if(wasRunning && !data.running){
+        await refreshStatus();
+        if(authSteamOk()) toast("Steam 登录信息已保存");
+      }
+    }catch(e){
+      // 服务暂不可用时保持原状态，稍后重试
+    }finally{
+      renderLogin();
+      scheduleLoginPoll();
+    }
+  }
+  function renderLogin(){
+    const L = state.login || {};
+    const st = L.state || {};
+    const running = !!L.running;
+    const stage = st.stage || "";
+    const detected = !!(st.steam || svcSteam().logged_in);
+    const s = svcSteam();
+
+    const lsHelper = $("lsHelper");
+    lsHelper.classList.remove("ok", "warn");
+    let helperText = "未打开";
+    let helperSub = "点击同时打开 Steam 与 Buff 登录页";
+    if(running){
+      if(stage === "opening" || stage === "starting" || !stage){ helperText = "正在打开…"; lsHelper.classList.add("warn"); }
+      else if(st.steam){ helperText = "已打开 · 已检测到 Steam 登录"; lsHelper.classList.add("ok"); }
+      else if(st.buff){ helperText = "已打开 · 已检测到 Buff 登录"; lsHelper.classList.add("warn"); }
+      else { helperText = "已打开，等待登录"; lsHelper.classList.add("warn"); }
+      const pages = Array.isArray(st.pages) ? st.pages : (Array.isArray(L.pages) ? L.pages : []);
+      if(pages.length){
+        const names = pages.map(p => p === "steam" ? "Steam" : p === "buff" ? "Buff" : p).join(" + ");
+        helperSub = "已打开 " + names + " 标签页 · 点击可切回或再打开";
+      }else{
+        helperSub = "点击可切换或再打开登录页";
+      }
+    }else if(stage === "error"){
+      helperText = "启动失败"; lsHelper.classList.add("warn"); helperSub = st.error || "点击查看错误或重试";
+    }else if(stage === "done" || stage === "closed"){
+      helperText = "已关闭";
+    }
+    $("lsHelperText").textContent = helperText;
+    $("lsHelperDetail").textContent = helperSub;
+
+    el.btnLoginStart.hidden = running;
+    el.btnLoginStart.textContent = "打开登录浏览器";
+    el.btnLoginFinish.hidden = !running;
+    el.btnLoginFinish.className = detected ? "primary" : "ghost";
+    el.btnLoginFinish.textContent = detected ? "完成并关闭登录窗口" : "我已登录，保存凭证";
+    el.btnLoginCancel.hidden = !running;
+    $("btnLoginBat").hidden = running;
+
+    const errText = state.loginError || (stage === "error" ? (st.error || "登录浏览器启动失败") : "");
+    el.loginError.textContent = errText;
+    el.loginError.hidden = !errText;
+
+    const steamOk = !!s.logged_in;
+    const limited = s.state === "limited";
+    const showRunning = running && stage !== "error";
+    $("loginPageNotice").hidden = showRunning || (steamOk && !limited);
+    $("loginPageSuccess").hidden = showRunning || !steamOk || limited;
+    if(!showRunning && !(steamOk && !limited)){
+      $("loginPageNoticeText").textContent = limited
+        ? "Steam 登录有效，但 30 天历史接口暂时受限（可能被限流或凭证不完整）。可以稍后点「刷新登录状态」，或重新登录一次。"
+        : s.state === "expired"
+          ? "Steam 登录已过期：请点击上面 Steam 卡片或「打开登录浏览器」重新登录。"
+          : s.state === "error"
+            ? "暂时无法确认 Steam 登录状态（网络异常）。请检查网络或代理后点「刷新登录状态」。"
+            : "当前还没有登录 Steam：仍然可以分析 Buff 实时价和 Steam 卖单墙，但拿不到 30 天历史，无法计算稳定性（CV）和综合评分，库存也无法读取。";
+    }
+    $("btnLoginGo").hidden = running;
+
+    const foot = $("loginFoot");
+    if(running){
+      foot.textContent = detected
+        ? "已检测到 Steam 登录，凭证已自动保存到本机。如果还想登录 Buff，可以切到 Buff 标签页继续操作，然后点「完成并关闭登录窗口」。"
+        : "登录浏览器已同时打开 Steam 和 Buff 登录页：先在 Steam 标签页登录 Steam，检测到登录后会自动保存凭证；Buff 登录可选。";
+    }else if(stage === "closed" && !steamOk){
+      foot.textContent = "登录窗口已关闭，但没有检测到 Steam 登录。可以点「打开登录浏览器」再试一次，或点状态卡片单独打开 Steam 登录页。";
+    }else if(steamOk){
+      foot.textContent = "登录凭证已用当前 Windows 账户加密（DPAPI）保存在本机 .secrets 文件夹，不会上传，也不会被发送给任何人。";
+    }else{
+      foot.textContent = "登录凭证用当前 Windows 账户加密（DPAPI）保存在本机 .secrets 文件夹；不会上传，不读取密码，也不执行任何交易操作。";
+    }
+    updateJobDots();
+  }
+  async function startLogin(){
+    state.loginError = "";
+    state.loginDetectedToast = false;
+    el.btnLoginStart.disabled = true;
+    try{
+      await api("/api/login/start", {method:"POST", body:JSON.stringify({target:"both"})});
+      await refreshLoginStatus();
+    }catch(e){
+      state.loginError = e.message || "启动登录浏览器失败";
+      renderLogin();
+    }finally{
+      el.btnLoginStart.disabled = false;
+    }
+  }
+  async function openLoginPages(target){
+    state.loginError = "";
+    const labels = {steam:"Steam 登录页", buff:"Buff 登录页", both:"Steam 和 Buff 登录页"};
+    try{
+      const res = await api("/api/login/open", {method:"POST", body:JSON.stringify({target:target})});
+      if(!res.already) state.loginDetectedToast = false;
+      toast((res.already ? "已在登录浏览器中打开" : "正在打开") + (labels[target] || "登录页") + "…");
+      await refreshLoginStatus();
+    }catch(e){
+      state.loginError = e.message || "打开登录页失败";
+      renderLogin();
+      toast(state.loginError);
+    }
+  }
+  async function finishLogin(){
+    try{
+      await api("/api/login/finish", {method:"POST", body:"{}"});
+      toast("正在保存并关闭登录窗口…");
+    }catch(e){
+      toast(e.message || "操作失败");
+    }
+    setTimeout(refreshLoginStatus, 500);
+  }
+
+  // ---------------- 库存管理 ----------------
+  function cooldownTs(it){
+    if(it.cooldown_at_iso){
+      const t = new Date(it.cooldown_at_iso).getTime();
+      if(!isNaN(t)) return t;
+    }
+    const raw = Number(it.cooldown_at);
+    return Number.isFinite(raw) && raw > 0 ? raw * 1000 : 0;
+  }
+  function invMatches(it){
+    const q = state.invSearch.trim().toLowerCase();
+    if(q){
+      const hay = (String(it.name || "") + " " + String(it.name_en || "") + " " + String(it.market_hash_name || "") + " " + String(it.assetid || "")).toLowerCase();
+      if(hay.indexOf(q) === -1) return false;
+    }
+    if(state.invFilter === "sellable") return !!it.can_sell;
+    if(state.invFilter === "unsellable") return !it.can_sell;
+    if(state.invFilter === "cooldown"){
+      const ts = cooldownTs(it);
+      return ts > 0 && ts > Date.now();
+    }
+    return true;
+  }
+  function invStatusInfo(d){
+    if(!d) return {text:"尚未读取", error:false};
+    if(d.running){
+      if(d.stage === "price"){
+        return {text: d.total > 0 ? ("正在查询价格 " + d.current + " / " + d.total + "…") : "正在查询价格…", error:false};
+      }
+      return {text:"正在读取 Steam 库存…", error:false};
+    }
+    if(d.error) return {text:d.error, error:true};
+    if(d.fetched_at) return {text:"已更新", error:false};
+    return {text:"尚未读取", error:false};
+  }
+  function renderInventory(){
+    const d = state.inv || {};
+    const items = Array.isArray(d.items) ? d.items : [];
+    const hasData = items.length > 0;
+    const s = svcSteam();
+    $("invLoginNotice").hidden = !!s.logged_in;
+    if(!s.logged_in){
+      $("invLoginNoticeText").textContent = s.state === "expired"
+        ? "Steam 登录已过期，暂时无法读取库存。"
+        : "未检测到 Steam 登录，暂时无法读取库存。";
+    }
+
+    $("invCount").textContent = hasData ? String(items.length) : "—";
+    $("invCountSub").textContent = hasData ? "饰品件数" : "等待读取库存";
+    $("invTotal").textContent = hasData ? fmtMoney(d.total_value) : "—";
+    $("invTotalSub").textContent = hasData
+      ? ("已估价 " + (d.priced || 0) + " / " + items.length + " 件 · 单位：元")
+      : "按 Steam 最低卖单估算（元）";
+    $("invTax").textContent = hasData ? fmtMoney(d.tax_value) : "—";
+
+    const info = invStatusInfo(d);
+    const statusEl = $("invStatus");
+    statusEl.textContent = info.text;
+    statusEl.classList.toggle("is-error", info.error);
+    statusEl.title = info.error ? info.text : "";
+    $("invTime").textContent = d.fetched_at ? ("上次更新 " + fmtDateTime(d.fetched_at)) : "—";
+
+    const btn = $("btnRefreshInv");
+    btn.disabled = !!d.running;
+    btn.textContent = d.running ? "正在刷新…" : "刷新库存";
+
+    const rows = items.filter(invMatches);
+    const now = Date.now();
+    $("invShown").textContent = hasData ? ("显示 " + rows.length + " / 共 " + items.length + " 件") : "";
+
+    if(!rows.length){
+      $("invTableWrap").hidden = true;
+      $("invEmpty").hidden = false;
+      if(hasData){
+        $("invEmpty").textContent = "没有符合搜索或筛选条件的饰品，换个关键词试试。";
+      }else if(d.running){
+        $("invEmpty").textContent = "正在读取 Steam 库存，请稍候…";
+      }else if(d.error){
+        $("invEmpty").textContent = d.error;
+      }else{
+        $("invEmpty").textContent = "点击「刷新库存」读取你的 Steam CS2 库存。";
+      }
+      return;
+    }
+
+    $("invEmpty").hidden = true;
+    $("invTableWrap").hidden = false;
+    $("invTbody").innerHTML = rows.map((it)=>{
+      const mhn = String(it.market_hash_name || it.name || "").trim();
+      const steamUrl = mhn ? "https://steamcommunity.com/market/listings/730/" + encodeURIComponent(mhn) : "";
+      const buffUrl = mhn ? "https://buff.163.com/market/csgo?tab=selling&search=" + encodeURIComponent(mhn) : "";
+      const links = mhn
+        ? '<a href="' + steamUrl + '" target="_blank" rel="noopener">Steam</a><a href="' + buffUrl + '" target="_blank" rel="noopener">Buff</a>'
+        : "—";
+      const sell = it.can_sell
+        ? '<span class="yes">是</span>'
+        : '<span class="no">否</span>' + (it.marketable ? "" : '<span class="tag-sub">不可上架</span>');
+      const trade = it.can_trade
+        ? '<span class="yes">是</span>'
+        : '<span class="no">否</span>' + (it.tradable ? "" : '<span class="tag-sub">不可交易</span>');
+      const ts = cooldownTs(it);
+      const cooling = ts > now;
+      const timeHtml = ts > 0
+        ? '<span class="' + (cooling ? "inv-time is-cooling" : "inv-time") + '">' + escapeHtml(fmtDateTime(ts)) + '</span>'
+        : '<span style="color:var(--faint)">—</span>';
+      const price = (it.lowest_price === null || it.lowest_price === undefined || it.lowest_price === "")
+        ? "—" : escapeHtml(fmtMoney(it.lowest_price));
+      const statusText = String(it.status_text || "").trim() || "—";
+      const displayName = String(it.name || mhn || "");
+      const nameTitle = mhn && mhn !== displayName ? (' title="' + escapeHtml(mhn) + '"') : "";
+      return '<tr>'
+        + '<td class="inv-name"><div' + nameTitle + '>' + escapeHtml(displayName) + '</div></td>'
+        + '<td class="inv-assetid">' + escapeHtml(it.assetid || "—") + '</td>'
+        + '<td>' + sell + '</td>'
+        + '<td>' + trade + '</td>'
+        + '<td>' + timeHtml + '</td>'
+        + '<td class="inv-price">' + price + '</td>'
+        + '<td class="inv-links">' + links + '</td>'
+        + '<td class="inv-status">' + escapeHtml(statusText) + '</td>'
+        + '</tr>';
+    }).join("");
+  }
+  async function loadInventory(opts){
+    const o = opts || {};
+    try{
+      const d = await api("/api/inventory");
+      state.inv = d;
+      renderInventory();
+      if(d.running){
+        pollInventory();
+      }else if(o.auto && authSteamOk() && !state.invAutoTried && (!(d.items && d.items.length) || d.names_localized === false)){
+        state.invAutoTried = true;
+        startInventoryRefresh();
+      }
+    }catch(e){
+      state.inv = Object.assign({}, state.inv || {items:[]}, {running:false, error:e.message || "读取库存状态失败"});
+      renderInventory();
+    }
+  }
+  async function startInventoryRefresh(){
+    const btn = $("btnRefreshInv");
+    if(btn) btn.disabled = true;
+    try{
+      await api("/api/inventory/refresh", {method:"POST", body:"{}"});
+      if(state.inv) state.inv = Object.assign({}, state.inv, {running:true, stage:"fetch", current:0, total:0, error:""});
+      else state.inv = {running:true, stage:"fetch", current:0, total:0, error:"", items:[]};
+      renderInventory();
+      pollInventory();
+    }catch(e){
+      state.inv = Object.assign({}, state.inv || {items:[]}, {running:false, error:e.message || "刷新库存失败"});
+      renderInventory();
+      toast(e.message || "刷新库存失败");
+    }finally{
+      if(btn) btn.disabled = !!(state.inv && state.inv.running);
+    }
+  }
+  function pollInventory(){
+    if(state.invPolling) return;
+    state.invPolling = true;
+    const tick = async ()=>{
+      state.invPollId = null;
+      let d;
+      try{
+        d = await api("/api/inventory");
+      }catch(e){
+        state.invPollId = setTimeout(tick, 1200);
+        return;
+      }
+      state.inv = d;
+      renderInventory();
+      if(d.running){
+        state.invPollId = setTimeout(tick, 700);
+        return;
+      }
+      state.invPolling = false;
+      if(!d.error && d.items && d.items.length){
+        toast("库存已刷新：" + d.items.length + " 件，估值 " + fmtMoney(d.total_value) + " 元");
+        refreshStatus();
+      }
+    };
+    state.invPollId = setTimeout(tick, 300);
+  }
+
+  // ---------------- 运行与分析 ----------------
+  async function startRun(){
+    hideError();
+    if(!el.modalMask.hidden) return;
+    const c = collect();
+    if(!c.ok){ showError(c.err); return; }
+    $("btnRun").disabled = true;
+    try{
+      await api("/api/run", {method:"POST", body:JSON.stringify(c.params)});
+      state.startedAt = Date.now();
+      state.jobRunning = true;
+      state.hasJob = true;
+      enterRunView();
+      beginPolling();
+      updateJobDots();
+    }catch(e){
+      if(/已有分析/.test(e.message)){
+        state.startedAt = Date.now();
+        state.jobRunning = true;
+        state.hasJob = true;
+        enterRunView();
+        beginPolling();
+        updateJobDots();
+      }else{
+        showError(e.message || "启动失败");
+      }
+    }finally{
+      $("btnRun").disabled = false;
+    }
+  }
+
+  function renderLog(){
+    const show = state.hasJob || state.jobRunning;
+    el.logPane.hidden = !show;
+    el.logEmpty.hidden = show;
+  }
+  function enterRunView(){
+    state.hasJob = true;
+    el.runStage.textContent = "正在准备…";
+    el.runCount.textContent = "—";
+    el.runTime.textContent = "00:00";
+    el.logBox.innerHTML = "";
+    el.runError.hidden = true;
+    el.btnStop.hidden = false;
+    el.btnStop.disabled = false;
+    el.btnStop.textContent = "停止";
+    el.btnBackRun.hidden = true;
+    el.btnGoReport.hidden = true;
+    el.runBar.classList.add("indet");
+    el.runBar.style.width = "";
+    logNearBottom = true;
+    if(state.timerId) clearInterval(state.timerId);
+    state.timerId = setInterval(()=>{
+      const sec = Math.max(0, Math.floor((Date.now() - state.startedAt) / 1000));
+      el.runTime.textContent = pad(Math.floor(sec / 60)) + ":" + pad(sec % 60);
+    }, 500);
+    setPage("log");
+  }
+  function stopTimer(){
+    if(state.timerId){ clearInterval(state.timerId); state.timerId = null; }
+  }
+
+  function beginPolling(){
+    state.polling = true;
+    state.next = 0;
+    poll();
+  }
+  async function poll(){
+    if(!state.polling) return;
+    let j;
+    try{
+      j = await api("/api/job?after=" + state.next);
+    }catch(e){
+      state.pollId = setTimeout(poll, 1000);
+      return;
+    }
+    appendLines(j.lines || []);
+    if(typeof j.next === "number") state.next = j.next;
+    updateRun(j);
+    if(j.done){
+      state.polling = false;
+      stopTimer();
+      state.jobRunning = false;
+      state.hasJob = true;
+      updateJobDots();
+      if(j.success){ await finishSuccess(j); }
+      else { finishFailure(j); renderLog(); }
+      return;
+    }
+    state.pollId = setTimeout(poll, 600);
+  }
+
+  let logNearBottom = true;
+  el.logBox.addEventListener("scroll", ()=>{
+    const box = el.logBox;
+    logNearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 50;
+  });
+  function appendLines(lines){
+    if(!lines || !lines.length) return;
+    const frag = document.createDocumentFragment();
+    for(const raw of lines){
+      const line = String(raw == null ? "" : raw);
+      const div = document.createElement("div");
+      div.className = "ln";
+      const trimmed = line.trim();
+      if(/^\[\d+\/\d+\]/.test(trimmed)) div.classList.add("item");
+      else if(trimmed.startsWith("→ 综合")) div.classList.add("res");
+      else if(trimmed.startsWith("[错误]") || trimmed.startsWith("错误")) div.classList.add("err");
+      div.textContent = line.length ? line : " ";
+      frag.appendChild(div);
+    }
+    el.logBox.appendChild(frag);
+    while(el.logBox.children.length > 4000) el.logBox.removeChild(el.logBox.firstChild);
+    if(logNearBottom) el.logBox.scrollTop = el.logBox.scrollHeight;
+  }
+
+  const STAGE_TEXT = { starting:"正在准备运行环境…", fetch:"正在获取 SteamDT 候选榜单…", filter:"正在筛选候选饰品…", write:"正在生成报告…", done:"分析完成" };
+  function updateRun(j){
+    const p = j.progress || {};
+    const stage = p.stage || "starting";
+    if(stage === "verify" && p.total > 0){
+      const done = Math.max(0, Math.min(p.total, p.current || 0));
+      const cur = Math.min(p.total, done + 1);
+      const finished = j.done && j.success;
+      el.runStage.textContent = finished ? "分析完成" : ("正在校验第 " + cur + " / " + p.total + " 件");
+      el.runCount.textContent = done + " / " + p.total + " 件已校验";
+      el.runBar.classList.remove("indet");
+      el.runBar.style.width = Math.max(3, (done / p.total) * 100) + "%";
+    }else if(stage === "done" || (j.done && j.success)){
+      el.runStage.textContent = "分析完成";
+      el.runBar.classList.remove("indet");
+      el.runBar.style.width = "100%";
+      if(p.total) el.runCount.textContent = p.total + " / " + p.total + " 件已校验";
+      el.btnStop.hidden = true;
+      el.btnGoReport.hidden = false;
+      el.btnBackRun.hidden = true;
+      el.runError.hidden = true;
+    }else{
+      el.runStage.textContent = STAGE_TEXT[stage] || "正在分析…";
+      el.runCount.textContent = stage === "fetch" ? "抓取候选榜单" : stage === "filter" ? "筛选候选" : stage === "write" ? "写入报告文件" : "—";
+      el.runBar.classList.add("indet");
+    }
+  }
+
+  async function finishSuccess(j){
+    await loadReports();
+    const rid = j.report_id || ((state.reports[0] && state.reports[0].id) || null);
+    await refreshStatus();
+    if(rid && (state.reports || []).some(r=>r.id === rid)){
+      state.activeReportId = rid;
+      setPage("report");
+      toast("分析完成，报告已保存到历史报告");
+    }else{
+      state.activeReportId = null;
+      setPage("report");
+    }
+  }
+  function finishFailure(j){
+    el.runStage.textContent = j.stopped ? "已停止分析" : "分析没有完成";
+    el.runCount.textContent = "—";
+    el.runBar.classList.remove("indet");
+    el.runError.textContent = j.error || "未知错误";
+    el.runError.hidden = false;
+    el.btnStop.hidden = true;
+    el.btnBackRun.hidden = false;
+    el.btnGoReport.hidden = true;
+  }
+
+  // ---------------- 分析报告：列表 / 二级详情 / 菜单 / 弹窗 ----------------
+  function reportMetaLine(s){
+    if(!s) return "";
+    const parts = [];
+    const f = s.filters || {};
+    if(s.generated_at) parts.push(fmtDateTime(s.generated_at));
+    const pr = f.price_range;
+    if(Array.isArray(pr) && pr.length === 2) parts.push(fmtG(pr[0]) + "–" + fmtG(pr[1]) + " 元");
+    if(s.verified !== null && s.verified !== undefined) parts.push(s.verified + " 件已校验");
+    if(s.scored !== null && s.scored !== undefined) parts.push(s.scored + " 件已评分");
+    if(s.unscored) parts.push("数据不足 " + s.unscored + " 件");
+    if(s.avg_score !== null && s.avg_score !== undefined) parts.push("平均 " + fixed(s.avg_score, 1) + " 分");
+    if(s.top_score !== null && s.top_score !== undefined) parts.push("最高 " + fixed(s.top_score, 1) + " 分（" + (s.top_grade || "—") + " 级）");
+    return parts.join(" · ");
+  }
+  function currentReport(){
+    return (state.reports || []).find(r=>r.id === state.activeReportId) || null;
+  }
+  function injectTheme(){
+    try{
+      const doc = el.reportFrame.contentDocument;
+      if(!doc || !doc.documentElement) return;
+      const root = doc.documentElement;
+      root.style.colorScheme = "light";
+      const vars = {
+        "--bg":"#f6f6f3","--card":"#ffffff","--text":"#15171a","--muted":"#6f7680",
+        "--border":"#e7e7e2","--accent":"#1d4ed8","--good":"#0f8a5f","--mid":"#b45309",
+        "--warn":"#a16207","--bad":"#b42318","--s":"#6d28d9"
+      };
+      for(const k in vars) root.style.setProperty(k, vars[k]);
+    }catch(e){}
+  }
+  async function loadReports(){
+    try{
+      const data = await api("/api/reports");
+      state.reports = Array.isArray(data.reports) ? data.reports : [];
+      state.backtestStats = Array.isArray(data.backtest_stats) ? data.backtest_stats : [];
+    }catch(e){
+      state.reports = state.reports || [];
+      state.backtestStats = state.backtestStats || [];
+    }
+    state.reportsLoaded = true;
+    if(state.page === "report"){
+      renderReportList();
+      const rep = currentReport();
+      if(rep){ updateDetailHeader(rep); renderBacktest(rep); }
+      else if(state.activeReportId){
+        state.activeReportId = null;
+        el.reportDetailView.hidden = true;
+        el.reportListView.hidden = false;
+      }
+    }
+    return state.reports;
+  }
+  function updateDetailHeader(rep){
+    el.detailName.textContent = rep.name || "分析报告";
+    el.detailMeta.textContent = reportMetaLine(rep.summary || {}) || "—";
+  }
+  function renderBacktest(rep){
+    const bt = rep && rep.backtest;
+    const desc = $("btDesc"), box = $("btItems");
+    if(!desc || !box) return;
+    if(!bt || !bt.n){
+      desc.textContent = "尚未回看：点右侧「回看当前价格」，用当前 Steam 最低价对比这份报告里的推荐饰品，看看推荐之后涨了还是跌了。";
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    const avg = Number(bt.avg_change_pct);
+    let html = "回看于 " + escapeHtml(fmtDateTime(bt.updated_at)) +
+      "（报告生成后第 " + escapeHtml(String(bt.days_elapsed)) + " 天 · " + escapeHtml(bt.bucket_label || "") + "）· 样本 " + escapeHtml(String(bt.n)) + " 件 · 平均 <b class=\"" + pctClass(avg) + "\">" + fmtSignedPct(avg) + "</b>（上涨 " + escapeHtml(String(bt.up_count)) + " 件 / 下跌 " + escapeHtml(String(bt.down_count)) + " 件）" +
+      (Number(bt.failed_count) > 0 ? " · " + escapeHtml(String(bt.failed_count)) + " 件获取失败" : "") +
+      "<br><span class=\"bt-note\">" + escapeHtml(bt.note || "") + "</span>";
+    desc.innerHTML = html;
+    const items = Array.isArray(bt.items) ? bt.items : [];
+    box.hidden = items.length === 0;
+    box.innerHTML = items.length ? (
+      '<table class="bt-table"><thead><tr><th>#</th><th class="left">饰品</th><th>报告时 Steam 最低价</th><th>当前 Steam 最低价</th><th>变化</th></tr></thead><tbody>' +
+      items.map(it=>{
+        const c = Number(it.change_pct);
+        return '<tr><td>' + escapeHtml(String(it.rank)) + '</td><td class="left">' + escapeHtml(it.name) + '</td><td>¥' + fmtMoney(it.then_price) + '</td><td>¥' + fmtMoney(it.now_price) + '</td><td class="' + pctClass(c) + '">' + fmtSignedPct(c) + '</td></tr>';
+      }).join("") +
+      '</tbody></table>'
+    ) : "";
+  }
+  async function runBacktest(){
+    const rep = currentReport();
+    const btn = $("btnBacktest");
+    if(!rep || !btn || btn.disabled) return;
+    btn.disabled = true;
+    const oldText = btn.textContent;
+    btn.textContent = "回看中，正在查询 Steam 价格…";
+    try{
+      const res = await api("/api/reports/backtest", {method:"POST", body:JSON.stringify({id:rep.id, force:true})});
+      rep.backtest = res.backtest;
+      renderBacktest(rep);
+      await loadReports();
+      toast("回看完成：平均 " + fmtSignedPct(res.backtest.avg_change_pct) + "（" + res.backtest.n + " 件）");
+    }catch(e){
+      toast(e.message || "回看失败");
+    }finally{
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
+  }
+  function renderBacktestSummary(){
+    const box = $("btSummary");
+    if(!box) return;
+    const stats = state.backtestStats || [];
+    if(!stats.length){ box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    box.innerHTML = '<span class="bt-sum-label">推荐后回看</span>' + stats.map(g=>{
+      const avg = Number(g.avg_change_pct);
+      return '<span class="bt-chip">' + escapeHtml(g.label) + ' 平均 <b class="' + pctClass(avg) + '">' + fmtSignedPct(avg) + '</b> · ' + escapeHtml(String(g.reports)) + ' 份/' + escapeHtml(String(g.items)) + ' 件</span>';
+    }).join("");
+  }
+  function renderReportList(){
+    const list = state.reports || [];
+    renderBacktestSummary();
+    el.reportEmpty.hidden = list.length > 0;
+    el.reportList.hidden = list.length === 0;
+    el.reportCountText.textContent = "共 " + list.length + " 份报告";
+    el.reportList.innerHTML = "";
+    if(!list.length) return;
+    list.forEach(rep=>{
+      const s = rep.summary || {};
+      const card = document.createElement("article");
+      card.className = "rpt-card";
+      card.tabIndex = 0;
+      card.dataset.id = rep.id;
+      card.title = "点击查看完整报告";
+      const grade = s.top_grade;
+      const gradeCls = grade ? (" g-" + String(grade).toLowerCase()) : "";
+      let scoreHtml = "";
+      if(s.top_score !== null && s.top_score !== undefined){
+        scoreHtml = '<div class="rpt-score"><b>' + fixed(s.top_score, 1) + '</b><span class="rpt-grade' + gradeCls + '">' + escapeHtml(grade || "—") + '</span></div>';
+      }
+      let btHtml = "";
+      if(rep.backtest && rep.backtest.n){
+        const bt = rep.backtest;
+        const avg = Number(bt.avg_change_pct);
+        btHtml = '<div class="rpt-bt">回看 · 第 ' + escapeHtml(String(bt.days_elapsed)) + ' 天：均价 <b class="' + pctClass(avg) + '">' + fmtSignedPct(avg) + '</b> · ' + escapeHtml(String(bt.n)) + ' 件</div>';
+      }
+      card.innerHTML =
+        '<div class="rpt-main">'
+        + '<div class="rpt-name">' + escapeHtml(rep.name) + '</div>'
+        + '<div class="rpt-meta">' + escapeHtml(reportMetaLine(s) || "—") + '</div>'
+        + btHtml
+        + '</div>'
+        + scoreHtml
+        + '<button type="button" class="rpt-more" title="重命名、分享或删除" aria-label="更多操作" data-more="' + escapeHtml(rep.id) + '">⋯</button>';
+      card.addEventListener("click", (ev)=>{
+        if(ev.target.closest("[data-more]")) return;
+        openReportDetail(rep.id);
+      });
+      card.addEventListener("keydown", (ev)=>{
+        if(ev.target !== card) return;
+        if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); openReportDetail(rep.id); }
+      });
+      el.reportList.appendChild(card);
+    });
+    el.reportList.querySelectorAll("[data-more]").forEach(btn=>{
+      btn.addEventListener("click", (ev)=>{
+        ev.stopPropagation();
+        const rep = (state.reports || []).find(r=>r.id === btn.dataset.more);
+        if(!rep) return;
+        if(!el.reportMenu.hidden) closeReportMenu();
+        openReportMenu(btn, rep);
+      });
+    });
+  }
+  function renderReportPage(){
+    const rep = currentReport();
+    if(!rep){
+      state.activeReportId = null;
+      el.reportDetailView.hidden = true;
+      el.reportListView.hidden = false;
+      el.reportFrame.src = "about:blank";
+      renderReportList();
+      return;
+    }
+    el.reportListView.hidden = true;
+    el.reportDetailView.hidden = false;
+    updateDetailHeader(rep);
+    renderBacktest(rep);
+    const s = rep.summary || {};
+    const allBad = (s.verified || 0) > 0 && !s.scored;
+    $("resultNotice").hidden = !allBad;
+    if(allBad){
+      $("resultNoticeText").textContent = "本次 " + s.verified + " 件全部为“数据不足”：通常是 Steam 登录已过期，或历史接口被临时限流。可以到「登录助手」页重新登录后再试，或稍等片刻重跑。";
+    }
+    el.reportFrame.onload = function(){ injectTheme(); };
+    el.reportFrame.src = "/report/" + encodeURIComponent(rep.id) + "?ts=" + Date.now();
+  }
+  function openReportDetail(id){
+    const rep = (state.reports || []).find(r=>r.id === id);
+    if(!rep){ toast("报告不存在或已被删除"); loadReports(); return; }
+    state.activeReportId = id;
+    closeReportMenu();
+    if(state.page !== "report"){ setPage("report"); }
+    else { renderReportPage(); }
+  }
+  function backToReportList(){
+    state.activeReportId = null;
+    el.reportFrame.src = "about:blank";
+    closeReportMenu();
+    renderReportPage();
+    loadReports();
+  }
+
+  function openReportMenu(btn, rep){
+    const menu = el.reportMenu;
+    menu.innerHTML = "";
+    [["rename","重命名"],["share","分享"],["delete","删除"]].forEach(([act,label])=>{
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "menu-item" + (act === "delete" ? " danger" : "");
+      item.setAttribute("role","menuitem");
+      item.textContent = label;
+      item.addEventListener("click", (ev)=>{
+        ev.stopPropagation();
+        closeReportMenu();
+        if(act === "rename") promptRename(rep);
+        else if(act === "share") shareReport(rep);
+        else confirmDelete(rep);
+      });
+      menu.appendChild(item);
+    });
+    document.querySelectorAll(".rpt-more.open, .rpt-more-btn.open").forEach(n=>n.classList.remove("open"));
+    btn.classList.add("open");
+    menu.hidden = false;
+    const rect = btn.getBoundingClientRect();
+    const mw = menu.offsetWidth || 148;
+    const mh = menu.offsetHeight || 132;
+    const left = Math.min(window.innerWidth - mw - 10, Math.max(10, rect.right - mw));
+    let top = rect.bottom + 6;
+    if(top + mh > window.innerHeight - 10) top = Math.max(10, rect.top - mh - 6);
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+  }
+  function closeReportMenu(){
+    el.reportMenu.hidden = true;
+    document.querySelectorAll(".rpt-more.open, .rpt-more-btn.open").forEach(n=>n.classList.remove("open"));
+  }
+
+  let modalKeyHandler = null;
+  function closeModal(){
+    el.modalMask.hidden = true;
+    $("modalBody").innerHTML = "";
+    $("modalActions").innerHTML = "";
+    if(modalKeyHandler){ document.removeEventListener("keydown", modalKeyHandler, true); modalKeyHandler = null; }
+  }
+  function openModal(opts){
+    $("modalTitle").textContent = opts.title || "";
+    $("modalBody").innerHTML = opts.html || "";
+    const acts = $("modalActions");
+    acts.innerHTML = "";
+    (opts.buttons || []).forEach(b=>{
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = b.kind === "primary" ? "primary" : (b.kind === "danger" ? "danger-btn" : "ghost");
+      btn.textContent = b.label;
+      btn.addEventListener("click", async ()=>{
+        let keep = false;
+        if(b.onClick){
+          try{ keep = await b.onClick(); }
+          catch(e){ toast(e.message || "操作失败"); keep = true; }
+        }
+        if(keep === true) return;
+        closeModal();
+      });
+      acts.appendChild(btn);
+    });
+    el.modalMask.hidden = false;
+    if(opts.focus){
+      const inp = $(opts.focus);
+      if(inp){ setTimeout(()=>{ inp.focus(); if(inp.select) inp.select(); }, 20); }
+    }
+    modalKeyHandler = (ev)=>{
+      if(el.modalMask.hidden) return;
+      if(ev.key === "Escape"){ ev.preventDefault(); closeModal(); }
+      else if(ev.key === "Enter" && opts.enterButton && ev.target && ev.target.id === "modalInput"){
+        ev.preventDefault();
+        const btns = acts.querySelectorAll("button");
+        const target = btns[btns.length - 1];
+        if(target) target.click();
+      }
+    };
+    document.addEventListener("keydown", modalKeyHandler, true);
+  }
+  el.modalMask.addEventListener("mousedown", (ev)=>{ if(ev.target === el.modalMask) closeModal(); });
+
+  function promptRename(rep){
+    openModal({
+      title:"重命名报告",
+      html:'<label class="modal-label" for="modalInput">报告名称（最多 60 个字）</label><input class="modal-input" id="modalInput" type="text" maxlength="60" value="' + escapeHtml(rep.name) + '">',
+      focus:"modalInput",
+      enterButton:"primary",
+      buttons:[
+        {label:"取消", kind:"ghost"},
+        {label:"保存", kind:"primary", onClick: async ()=>{
+          const inp = $("modalInput");
+          const name = inp ? inp.value.trim() : "";
+          if(!name){ toast("报告名称不能为空"); return true; }
+          const res = await api("/api/reports/rename", {method:"POST", body:JSON.stringify({id:rep.id, name:name})});
+          const newName = (res.report && res.report.name) || name;
+          const target = (state.reports || []).find(r=>r.id === rep.id);
+          if(target) target.name = newName;
+          if(state.activeReportId === rep.id) el.detailName.textContent = newName;
+          renderReportList();
+          toast("已重命名为：" + newName);
+        }}
+      ]
+    });
+  }
+  function confirmDelete(rep){
+    openModal({
+      title:"删除这份报告？",
+      html:'<p class="modal-text">将永久删除「' + escapeHtml(rep.name) + '」以及它的报告文件和 CSV 表格，删除后无法恢复。</p>',
+      buttons:[
+        {label:"取消", kind:"ghost"},
+        {label:"删除", kind:"danger", onClick: async ()=>{
+          await api("/api/reports/delete", {method:"POST", body:JSON.stringify({id:rep.id})});
+          state.reports = (state.reports || []).filter(r=>r.id !== rep.id);
+          if(state.activeReportId === rep.id){
+            state.activeReportId = null;
+            el.reportFrame.src = "about:blank";
+            renderReportPage();
+          }else{
+            renderReportList();
+          }
+          toast("已删除报告");
+        }}
+      ]
+    });
+  }
+  function openFileTarget(target, path){
+    api("/api/open", {method:"POST", body:JSON.stringify({target:target, path:path})}).catch(e=>toast(e.message || "打开失败"));
+  }
+  async function shareReport(rep){
+    try{
+      const res = await api("/api/reports/share", {method:"POST", body:JSON.stringify({id:rep.id})});
+      const path = res.path || "";
+      openModal({
+        title:"分享报告",
+        html:'<p class="modal-text">已把「' + escapeHtml(rep.name) + '」导出成可单独打开的网页文件（不含登录凭证），发给朋友后双击即可查看。</p><div class="share-path">' + escapeHtml(res.display_path || path) + '</div>',
+        buttons:[
+          {label:"打开文件", kind:"ghost", onClick: ()=>{ openFileTarget("share_file", path); return true; }},
+          {label:"打开所在文件夹", kind:"ghost", onClick: ()=>{ openFileTarget("share_folder", path); return true; }},
+          {label:"关闭", kind:"primary"}
+        ]
+      });
+    }catch(e){
+      toast(e.message || "分享失败");
+    }
+  }
+
+  async function openTarget(target){
+    const rid = state.activeReportId;
+    try{
+      const res = await api("/api/open", {method:"POST", body:JSON.stringify({target:target, report_id:rid})});
+      void res;
+      if(target === "login") toast("已打开备用登录助手（黑色窗口）：登录完成后关闭它，再回来刷新状态");
+      if(target === "browser") toast("已在默认浏览器打开报告");
+    }catch(e){
+      toast(e.message || "打开失败");
+    }
+  }
+
+  // ---------------- 事件绑定 ----------------
+  [el.minPrice, el.maxPrice, el.minVolume].forEach(inp=>{
+    inp.addEventListener("input", onFilterInput);
+  });
+  [el.wProfit, el.wCv, el.wVolume].forEach(inp=>{
+    inp.addEventListener("input", updateWeightBar);
+  });
+  el.verifyTop.addEventListener("input", ()=>{ updateEstimate(); hideError(); });
+  el.topN.addEventListener("input", hideError);
+
+  document.querySelectorAll("#navTabs button").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const page = btn.dataset.page;
+      if(page === "report"){
+        state.activeReportId = null;
+        el.reportFrame.src = "about:blank";
+      }
+      setPage(page);
+      if(page === "report"){ el.reportListView.scrollTop = 0; }
+    });
+  });
+
+  $("btnRun").addEventListener("click", startRun);
+  el.btnStop.addEventListener("click", async ()=>{
+    el.btnStop.disabled = true;
+    el.btnStop.textContent = "正在停止…";
+    try{ await api("/api/stop", {method:"POST", body:"{}"}); }catch(e){}
+  });
+  el.btnBackRun.addEventListener("click", ()=>setPage("setup"));
+  el.btnGoReport.addEventListener("click", ()=>{
+    const rid = state.activeReportId || ((state.reports[0] && state.reports[0].id) || null);
+    if(rid){ state.activeReportId = rid; setPage("report"); }
+    else loadReports().then(()=>{ if(state.reports[0]){ state.activeReportId = state.reports[0].id; setPage("report"); } });
+  });
+  $("btnLogGoSetup").addEventListener("click", ()=>setPage("setup"));
+  $("btnLogin").addEventListener("click", ()=>setPage("login"));
+  $("btnLogin2").addEventListener("click", ()=>setPage("login"));
+  $("btnInvLogin").addEventListener("click", ()=>setPage("login"));
+  $("btnGoSetup").addEventListener("click", ()=>setPage("setup"));
+  $("btnNewReport").addEventListener("click", ()=>setPage("setup"));
+  $("btnLoginGo").addEventListener("click", ()=>setPage("setup"));
+  $("btnBackList").addEventListener("click", backToReportList);
+
+  el.pillSteam.addEventListener("click", ()=>refreshAuth(true, true));
+  el.pillBuff.addEventListener("click", ()=>refreshAuth(true, true));
+  $("btnRefreshAuth").addEventListener("click", ()=>refreshAuth(true, true));
+  $("lsSteam").addEventListener("click", ()=>openLoginPages("steam"));
+  $("lsBuff").addEventListener("click", ()=>openLoginPages("buff"));
+  $("lsHelper").addEventListener("click", ()=>openLoginPages("both"));
+
+  el.btnLoginStart.addEventListener("click", startLogin);
+  el.btnLoginFinish.addEventListener("click", finishLogin);
+  el.btnLoginCancel.addEventListener("click", finishLogin);
+  $("btnLoginBat").addEventListener("click", ()=>openTarget("login"));
+  $("btnClearAuth").addEventListener("click", ()=>{
+    openModal({
+      title:"清除本机登录凭证？",
+      html:'<p class="modal-text">将删除保存在本机的 <b>Steam / Buff 登录凭证、登录浏览器临时缓存和登录状态文件</b>。清除后需要重新登录；<b>不会删除</b>分析报告、分享文件和库存缓存。</p>',
+      buttons:[
+        {label:"取消", kind:"ghost"},
+        {label:"清除", kind:"danger", onClick: async ()=>{
+          const res = await api("/api/auth/clear", {method:"POST", body:"{}"});
+          if(res.auth){
+            state.auth = res.auth;
+            state.authCheckedAt = res.auth.checked_at || "";
+            state.prevSteamOk = false;
+          }
+          state.login = null;
+          state.loginDetectedToast = false;
+          renderAuth();
+          renderLogin();
+          toast((res.removed && res.removed.length) ? "已清除本机登录凭证和登录浏览器缓存" : "本机没有需要清除的登录凭证");
+          refreshLoginStatus();
+        }}
+      ]
+    });
+  });
+  $("btnBacktest").addEventListener("click", runBacktest);
+
+  $("btnRefreshInv").addEventListener("click", ()=>{
+    if(state.inv && state.inv.running) return;
+    state.invAutoTried = true;
+    startInventoryRefresh();
+  });
+  $("invSearch").addEventListener("input", ()=>{
+    state.invSearch = $("invSearch").value;
+    renderInventory();
+  });
+  $("invFilter").addEventListener("change", ()=>{
+    state.invFilter = $("invFilter").value;
+    renderInventory();
+  });
+
+  document.querySelectorAll("[data-open]").forEach(btn=>{
+    btn.addEventListener("click", ()=>openTarget(btn.dataset.open));
+  });
+
+  el.detailMore.addEventListener("click", (ev)=>{
+    ev.stopPropagation();
+    const rep = currentReport();
+    if(!rep) return;
+    if(!el.reportMenu.hidden && el.detailMore.classList.contains("open")){ closeReportMenu(); return; }
+    openReportMenu(el.detailMore, rep);
+  });
+
+  document.addEventListener("click", (ev)=>{
+    if(!el.reportMenu.hidden && !ev.target.closest("#reportMenu")) closeReportMenu();
+  });
+  window.addEventListener("scroll", closeReportMenu, true);
+  window.addEventListener("resize", closeReportMenu);
+  document.addEventListener("keydown", (ev)=>{
+    if(ev.key === "Escape" && !el.reportMenu.hidden){ closeReportMenu(); return; }
+    if((ev.ctrlKey || ev.metaKey) && ev.key === "Enter" && state.page === "setup" && !state.jobRunning && el.modalMask.hidden){ startRun(); }
+  });
+
+  function initValues(){
+    // 有上次分析记录就沿用上次参数；否则用默认值（5–100 元、成交量 150 笔）
+    const newest = state.reports && state.reports[0];
+    const s = (newest && newest.summary) || {};
+    const f = s.filters || {};
+    const pr = f.price_range;
+    if(Array.isArray(pr) && pr.length === 2 && pr.every(Number.isFinite)){
+      el.minPrice.value = pr[0];
+      el.maxPrice.value = pr[1];
+    }else{
+      el.minPrice.value = 5;
+      el.maxPrice.value = 100;
+    }
+    if(f.min_volume !== null && f.min_volume !== undefined && Number.isFinite(Number(f.min_volume))){
+      el.minVolume.value = f.min_volume;
+    }else{
+      el.minVolume.value = 150;
+    }
+    if(f.weight_profit !== null && f.weight_profit !== undefined && Number.isFinite(Number(f.weight_profit))) el.wProfit.value = f.weight_profit;
+    if(f.weight_cv !== null && f.weight_cv !== undefined && Number.isFinite(Number(f.weight_cv))) el.wCv.value = f.weight_cv;
+    if(f.weight_volume !== null && f.weight_volume !== undefined && Number.isFinite(Number(f.weight_volume))) el.wVolume.value = f.weight_volume;
+    if(f.verify_top !== null && f.verify_top !== undefined && Number.isFinite(Number(f.verify_top))) el.verifyTop.value = f.verify_top;
+    if(el.wProfit.value === "") el.wProfit.value = 40;
+    if(el.wCv.value === "") el.wCv.value = 35;
+    if(el.wVolume.value === "") el.wVolume.value = 25;
+    if(el.verifyTop.value === "") el.verifyTop.value = 30;
+    if(el.topN.value === "") el.topN.value = 30;
+    updateWeightBar();
+    updateEstimate();
+  }
+
+  // 心跳：窗口关掉后本地服务自动退出。
+  // 浏览器在窗口最小化/后台时会把计时器降频，所以同时在窗口重新可见/聚焦时立即补发一次。
+  function sendHeartbeat(){
+    fetch("/api/heartbeat", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"}).catch(()=>{});
+  }
+  setInterval(sendHeartbeat, 2000);
+  document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) sendHeartbeat(); });
+  window.addEventListener("focus", sendHeartbeat);
+  window.addEventListener("pagehide", ()=>{
+    try{ navigator.sendBeacon("/api/close", "{}"); }catch(e){}
+  });
+
+  (async function boot(){
+    sendHeartbeat();
+    setPage("setup");
+    renderAuth();
+    await refreshStatus();
+    await loadReports();
+    initValues();
+    refreshLoginStatus();
+  })();
+})();
+</script>
+</body>
+</html>

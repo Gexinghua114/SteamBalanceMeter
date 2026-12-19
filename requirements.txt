@@ -1,0 +1,3 @@
+# 运行界面与分析核心只需要 Python 标准库（Python 3.10+）
+# 登录助手（登录浏览器模式）依赖 Playwright 驱动本机 Edge/Chromium
+playwright>=1.40
